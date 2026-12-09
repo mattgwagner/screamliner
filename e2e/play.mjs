@@ -1,0 +1,79 @@
+// Gate 2 (browser): click through the whole game at two window sizes. Fails on any console error.
+import { mkdirSync } from "node:fs";
+import { launch, serve } from "./pw.mjs";
+import { SOLVE } from "./jobs.mjs";
+const shots = new URL("../shots/", import.meta.url).pathname; mkdirSync(shots, { recursive: true });
+const srv = await serve(), browser = await launch();
+let bad = 0; const say = (ok, msg) => { if (!ok) bad++; console.log((ok ? "ok   " : "FAIL ") + msg); };
+const parse = s => s.trim().split(/\s+/).flatMap(t => { const m = t.match(/^(\w+?)(?:x(\d+))?$/); return Array(m[2] ? +m[2] : 1).fill(m[1]); });
+
+async function run(w, h, tag, full) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } }), errors = [];
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); });
+  page.on("pageerror", e => errors.push(String(e)));
+  const shot = n => page.screenshot({ path: `${shots}${tag}-${n}.png` });
+  const inside = async where => {
+    const out = await page.evaluate(() => [...document.querySelectorAll("button")].filter(b => b.offsetParent && (() => { const r = b.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; })()).map(b => b.id || b.textContent.trim().slice(0, 20)));
+    say(!out.length, `${tag} ${where}: every button is inside the window ${out.join(", ")}`);
+  };
+  await page.goto(srv.url + "?test"); await page.evaluate(() => localStorage.clear()); await page.reload();
+  await page.waitForFunction(() => window.__sl && window.__sl.screen === "title");
+  await page.waitForTimeout(1500); await shot("01-title"); await inside("title");
+  await page.click("#playBtn"); await page.fill("#whoName", "Tester"); await shot("02-who"); await page.click("#whoAddBtn");
+  await page.waitForFunction(() => window.__sl.screen === "menu"); await shot("03-menu"); await inside("menu");
+  say(await page.locator("#jobGrid .card.locked").count() === 9, `${tag} only the first job starts unlocked`);
+  await page.click("#crewCard"); await shot("04-crew"); await inside("crew"); await page.click("#crewDone");
+
+  const rideOut = async (guess, name) => {
+    await page.click("#rideBtn");
+    if (guess !== null) await page.click(guess ? "#guessYes" : "#guessNo");
+    await page.waitForTimeout(1200); if (name) await shot(name);
+    await page.waitForSelector("#result.on", { timeout: 180000 });
+    return page.evaluate(() => ({ title: document.querySelector("#result h2").textContent, stars: document.querySelectorAll("#result .bigstars b").length, res: window.__sl.ride.result }));
+  };
+  // job 1 by real clicks, with a mistake and an undo on the way
+  await page.click('.card[data-job="round"]'); await page.waitForFunction(() => window.__sl.screen === "build");
+  await page.click('[data-piece="st"]'); await page.click("#undoBtn");
+  for (const t of parse(SOLVE.round)) await page.click(`[data-piece="${t}"]`);
+  await page.waitForTimeout(600); await shot("05-build"); await inside("build");
+  say(await page.evaluate(() => window.__sl.B.lay.closed), `${tag} job 1 track joins up by clicking`);
+  let r = await rideOut(true, "06-ride-seat"); await shot("07-result"); await inside("result");
+  say(r.title === "JOB DONE!" && r.stars === 3, `${tag} job 1 pays 3 stars (${r.title}, ${r.stars})`);
+
+  if (full) {
+    for (const id of Object.keys(SOLVE).slice(1)) {
+      await page.click("#resMenu"); await page.click(`.card[data-job="${id}"]`);
+      if (id === "moon") for (const k of ["c", "c", "ArrowLeft", "ArrowLeft", "d", "d", "d", "d", "ArrowLeft", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(k);
+      else await page.evaluate(s => window.__sl.setSeq(s), SOLVE[id]);
+      await page.waitForTimeout(300); await shot("10-build-" + id);
+      r = await rideOut(true, ["loop", "boo", "finale", "flop"].includes(id) ? "11-ride-" + id : null);
+      say(r.title === "JOB DONE!" && r.stars >= 2, `${tag} ${id}: ${r.title} ${r.stars} stars, ${r.res.topMph} mph ${r.res.maxFt} ft ${r.res.time}s`);
+      if (id === "flop" || id === "finale") await shot("12-result-" + id);
+    }
+    // a wrong guess and a stuck train explain themselves
+    await page.click("#resMenu"); await page.click('.card[data-job="hills"]'); await page.evaluate(() => window.__sl.setSeq("lift st dn2 upx2 stx3"));
+    r = await rideOut(false, null); await shot("13-stuck");
+    const boss = await page.textContent("#result .boss");
+    say(r.title === "Stuck!" && /lower/.test(boss) && /good eye/i.test(boss), `${tag} a stuck train gets the height lesson and credit for the guess`);
+    await page.click("#resFix"); await page.waitForFunction(() => window.__sl.screen === "build");
+    // free build: a flop, then the other camera views
+    await page.click("#buildBack"); await page.click("#freeCard"); await page.evaluate(() => window.__sl.setSeq("liftx2 st dn2x2 up"));
+    await page.click("#rideBtn"); await page.waitForTimeout(400); await page.click("#viewBtn"); await page.waitForTimeout(700); await shot("14-view-chase"); await page.click("#viewBtn"); await page.waitForTimeout(700); await shot("15-view-far");
+    await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16-free-flop");
+    say(/FLOP/.test(await page.textContent("#result h2")), `${tag} free build flop measures a distance`);
+    await page.click("#resMenu");
+    say(await page.locator("#jobGrid .card.locked").count() === 0, `${tag} all ten jobs are open after finishing them`);
+    await shot("17-menu-done");
+    await page.reload(); await page.waitForFunction(() => window.__sl && window.__sl.screen === "title"); await page.click("#playBtn");
+    say(await page.evaluate(() => window.__sl.save && Object.keys(window.__sl.save.stars).length === 10), `${tag} a reload keeps the stars`);
+    await page.click("#menuBack"); await page.click("#whoBtn"); await page.click("#whoList .warn"); await page.click("#whoList .warn");
+    say(await page.locator("#whoList .row").count() === 0, `${tag} a player can be deleted`);
+  }
+  say(!errors.length, `${tag} no console errors ${errors.slice(0, 3).join(" | ")}`);
+  await page.close();
+}
+await run(1920, 1080, "hd", true);
+await run(1366, 768, "sm", false);
+await browser.close(); srv.close();
+if (bad) { console.error(bad + " failed"); process.exit(1); }
+console.log("play gate ok");

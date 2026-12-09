@@ -1,0 +1,62 @@
+# Screamliner
+
+A haunted fairground at night. Lay roller-coaster track one piece at a time, fill the train with friends from the other games, then ride it yourself from the second car. Ten riders each want a different ride. Leave the track unfinished and the train shoots off the end, and the game measures how far everybody flew.
+
+## Run it
+
+- `bun server.ts` (or `npm start`) serves it on http://127.0.0.1:4871. It has to be served: the page loads ES modules, so opening the file directly doesn't work.
+- `npm run check` runs both gates. If Chromium closes itself on launch, run `TMPDIR=$HOME/.cache/pw-tmp npm run check`.
+- Deploy: `npx -y wrangler@4 deploy`, then compare `sha256sum public/game.js` with `curl -s https://screamliner.mattgwagner.workers.dev/game.js | sha256sum`.
+
+## How it's built
+
+Three files in `public/`, plus a vendored three.js. No image or audio files, and the page makes no requests after it loads.
+
+- `core.js`: the rules. Track layout on a 14×10 grid, the path the train follows, the ride physics, the jobs and their checks. It has no DOM in it, so the tests run it directly.
+- `game.js`: everything you see and hear. The park, the track mesh, the train and riders, the builder, the ride cameras, the screens, saves and synth sound.
+- `index.html`: markup and CSS. Sizes are in `rem`, and the root font size follows the window, so 1920×1080 and 1366×768 both fit.
+- `three.min.js`: three.js 0.186.1, bundled and minified once with esbuild from `three/build/three.module.js`. MIT, licence in `three.LICENSE`.
+
+### The track
+
+A track is a list of piece names after the station (`save.drafts[jobId]`, `save.free`). One grid square is 8 m and one level is 3 m, which every screen calls 10 ft.
+
+| Piece | Cost | What it does |
+| --- | --- | --- |
+| Straight, Left, Right | $10, $15, $15 | Flat |
+| Chain Lift | $40 | Up 20 ft, powered |
+| Hill Up | $20 | Up 10 ft, no chain: the train has to coast over it |
+| Drop, Big Drop | $20, $30 | Down 10 ft, down 20 ft |
+| Loop | $100 | 30 ft tall, two squares long |
+| Boo Tunnel | $50 | A scare |
+| Rocket | $60 | Pushes the train to 35 mph |
+
+`layout()` walks the list and stops at the first piece that doesn't fit. A track that arrives back at the station entry, level and heading is closed. Two pieces can share a square if they are 20 ft apart in height.
+
+`buildPath()` runs one centripetal Catmull-Rom curve through the joints, then samples it with a tangent, an up vector and a right vector. Curves bank. Inside a loop the up vector points at the loop's centre.
+
+### The ride
+
+`stepRide()` advances one fixed step of 1/120 s, and the live ride and the tests both call it, so they agree. The train is three cars on the path. Gravity acts along the slope averaged over the cars, with rolling friction and drag. The station launches at 13 mph, a Chain Lift holds 8 mph, and a Rocket pushes to 35 mph. A ride ends one of three ways:
+
+- `home`: a closed track, back in the station.
+- `stuck`: the train stopped and rolled back.
+- `fly`: an open track. Cars and riders leave the end as simple bouncing bodies, and the flop distance is the farthest rider from the end of the track.
+
+What that teaches, without a label on screen: speed comes from height (20 ft is about 26 mph, 40 ft about 35, 60 ft about 42, 80 ft about 47), and a hill with no chain has to be lower than the drop before it. When a train sticks, Boss Bones says how high it started rolling and how high it got.
+
+Screams are the excitement score: drops of 20 ft or more, loops, tunnels, rockets, tummy-flip hills and top speed.
+
+### Jobs
+
+`JOBS` in `core.js`. Each has a rider, a budget, rules (`req`) and a bonus rule. Stars: one for the job, one for the bonus, one for guessing right before the ride that it would work. Stars unlock riders and paint (`RIDERS`, `PAINTS`). Free Build has every piece and no budget.
+
+### Saves and hooks
+
+- **Who am I?** Each player has their own save in `localStorage` (`screamliner.players`, `screamliner.v1.<id>`), and every read and write is in try/catch. `?test` uses `screamliner.test.*`.
+- `?debug` or `?test` exposes `window.__sl` (`setSeq('liftx2 st dn2x2')`, `pump(ms)`, the current screen, build and ride). `?test` also runs rides at 6× speed. `&freeze` stops the frame loop.
+
+## Tests
+
+- `e2e/jobs.mjs` (no browser): every job has a known answer that passes, every bonus star is reachable, and the lessons are true in the physics (a coasting hill as tall as the drop gets stuck, a 20 ft drop can't make the loop).
+- `e2e/play.mjs`: clicks through the whole game at 1920×1080 and the first job at 1366×768. Adds a player, builds job 1 by clicking and job 2 by keyboard, rides all ten jobs, checks a stuck train explains itself, flops in Free Build, switches camera views, reloads, deletes the player. It fails on any console error or any button outside the window. Screenshots land in `shots/`.

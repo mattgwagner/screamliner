@@ -1,0 +1,15 @@
+{
+  "name": "screamliner",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "bun server.ts",
+    "deploy": "wrangler deploy",
+    "jobs": "bun e2e/jobs.mjs",
+    "play": "node e2e/play.mjs",
+    "check": "bun e2e/jobs.mjs && node e2e/play.mjs"
+  },
+  "devDependencies": {
+    "wrangler": "^4"
+  }
+}

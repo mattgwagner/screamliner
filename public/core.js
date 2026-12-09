@@ -1,0 +1,369 @@
+// Screamliner core: track layout, the path the train follows, the ride physics and the job rules.
+// No DOM in here, so the same code runs in the page and in the node tests.
+import * as THREE from './three.min.js';
+
+export const U = 8;          // one grid square, metres
+export const H = 3;          // one level, metres. One level reads as 10 ft everywhere on screen.
+export const BASE = 1.6;     // rail height at level 0
+export const GX = 14, GZ = 10, MAXLV = 9;
+export const START = { x: 5, z: 8, h: 0, lv: 0 };
+export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
+export const MPH = 2.23694, M2FT = 3.28084, G = 9.81;
+export const DT = 1 / 120, GAP = 2.7, NCARS = 3, S0 = 5.5;
+export const LOOP_R = 4.5, LOOP_LAT = 1.3;
+
+export const PIECES = {
+  sta: { name: 'Station', cost: 0 },
+  st: { name: 'Straight', cost: 10, icon: '⬆', key: 'ArrowUp', keyName: '↑' },
+  l: { name: 'Left', cost: 15, icon: '↰', key: 'ArrowLeft', keyName: '←' },
+  r: { name: 'Right', cost: 15, icon: '↱', key: 'ArrowRight', keyName: '→' },
+  lift: { name: 'Chain Lift', cost: 40, icon: '⛓', key: 'c', keyName: 'C', d: 2, note: 'up 20 ft' },
+  up: { name: 'Hill Up', cost: 20, icon: '↗', key: 'u', keyName: 'U', d: 1, note: 'up 10 ft' },
+  dn: { name: 'Drop', cost: 20, icon: '↘', key: 'd', keyName: 'D', d: -1, note: 'down 10 ft' },
+  dn2: { name: 'Big Drop', cost: 30, icon: '⏬', key: 'b', keyName: 'B', d: -2, note: 'down 20 ft' },
+  loop: { name: 'Loop', cost: 100, icon: '➰', key: 'o', keyName: 'O', note: '30 ft tall' },
+  tun: { name: 'Boo Tunnel', cost: 50, icon: '👻', key: 't', keyName: 'T' },
+  boost: { name: 'Rocket', cost: 60, icon: '🚀', key: 'k', keyName: 'K', note: 'zoom to 35 mph' },
+};
+export const ORDER = ['st', 'l', 'r', 'lift', 'up', 'dn', 'dn2', 'loop', 'tun', 'boost'];
+
+export function cellCenter(x, z, lv) { return new THREE.Vector3((x - GX / 2 + 0.5) * U, BASE + lv * H, (z - GZ / 2 + 0.5) * U); }
+export function dirV(h) { return new THREE.Vector3(DIRS[h][0], 0, DIRS[h][1]); }
+export function entryPt(x, z, h, lv) { return cellCenter(x, z, lv).addScaledVector(dirV(h), -U / 2); }
+
+// Works out where one piece would go from the cursor. Returns { ok, why } or { ok, cells, next, pts }.
+function plan(type, cur, occ, first) {
+  const { x, z, lv, h } = cur, d = DIRS[h];
+  const cells = [], pts = [];
+  let next;
+  const E = entryPt(x, z, h, lv), f = dirV(h);
+  if (type === 'l' || type === 'r') {
+    const nh = type === 'r' ? (h + 1) % 4 : (h + 3) % 4, n = dirV(nh);
+    const O = E.clone().addScaledVector(n, U / 2), r = U / 2;
+    for (const a of [Math.PI / 6, Math.PI / 3, Math.PI / 2]) pts.push({ p: O.clone().addScaledVector(n, -r * Math.cos(a)).addScaledVector(f, r * Math.sin(a)) });
+    cells.push([x, z, lv, lv]);
+    next = { x: x + DIRS[nh][0], z: z + DIRS[nh][1], lv, h: nh };
+  } else if (type === 'loop') {
+    const rt = dirV((h + 1) % 4), R = LOOP_R;
+    const info = { c: E.clone().addScaledVector(f, U).add(new THREE.Vector3(0, R, 0)), rt };
+    pts.push({ p: E.clone().addScaledVector(f, U).addScaledVector(rt, -LOOP_LAT) });
+    for (let k = 1; k <= 8; k++) {
+      const a = k * Math.PI / 4;
+      pts.push({ p: E.clone().addScaledVector(f, U + R * Math.sin(a)).add(new THREE.Vector3(0, R * (1 - Math.cos(a)), 0)).addScaledVector(rt, LOOP_LAT * (a / Math.PI - 1)), loop: info });
+    }
+    pts.push({ p: E.clone().addScaledVector(f, 2 * U) });
+    cells.push([x, z, lv, lv + 3], [x + d[0], z + d[1], lv, lv + 3]);
+    next = { x: x + 2 * d[0], z: z + 2 * d[1], lv, h };
+  } else {
+    const dl = PIECES[type].d || 0, nl = lv + dl;
+    pts.push({ p: entryPt(x + d[0], z + d[1], h, nl) });
+    cells.push([x, z, Math.min(lv, nl), Math.max(lv, nl) + (type === 'tun' ? 1 : 0)]);
+    next = { x: x + d[0], z: z + d[1], lv: nl, h };
+  }
+  if (!first) {
+    if (next.lv < 0) return { ok: false, why: 'The track is already on the ground. It can’t go lower!' };
+    if (next.lv > MAXLV) return { ok: false, why: 'That would go over 90 ft, the tallest the park allows.' };
+    for (const [cx, cz, lo, hi] of cells) {
+      if (cx < 0 || cz < 0 || cx >= GX || cz >= GZ) return { ok: false, why: 'That goes off the edge of the park. Turn first!' };
+      for (const e of occ.get(cx + ',' + cz) || []) if (!(lo >= e.hi + 2 || hi <= e.lo - 2)) return { ok: false, why: 'Something is in the way there. Go around, or go 20 ft over it!' };
+    }
+  }
+  return { ok: true, cells, next, pts };
+}
+
+// seq is the list of piece types after the station. Pieces that don't fit are dropped from the end.
+export function layout(seq) {
+  const cur = { ...START }, occ = new Map(), pieces = [], points = [];
+  let cost = 0, closed = false, maxLv = 0;
+  points.push({ p: entryPt(cur.x, cur.z, cur.h, cur.lv), pi: 0, loop: null });
+  const all = ['sta', ...seq];
+  for (let i = 0; i < all.length && !closed; i++) {
+    const type = all[i];
+    if (!PIECES[type]) break;
+    const r = plan(type, cur, occ, i === 0);
+    if (!r.ok) break;
+    for (const [cx, cz, lo, hi] of r.cells) { const k = cx + ',' + cz; if (!occ.has(k)) occ.set(k, []); occ.get(k).push({ lo, hi }); }
+    for (const q of r.pts) points.push({ p: q.p, pi: i, loop: q.loop || null });
+    pieces.push({ type, x: cur.x, z: cur.z, lv: cur.lv, h: cur.h, cells: r.cells });
+    cost += PIECES[type].cost;
+    Object.assign(cur, r.next);
+    maxLv = Math.max(maxLv, cur.lv + (type === 'loop' ? 3 : 0));
+    if (i > 0 && cur.x === START.x && cur.z === START.z && cur.h === START.h && cur.lv === START.lv) closed = true;
+  }
+  const count = {};
+  for (const p of pieces) count[p.type] = (count[p.type] || 0) + 1;
+  return { seq: pieces.slice(1).map(p => p.type), pieces, points, cur, closed, cost, occ, maxLv, count };
+}
+
+export function canPlace(lay, type) {
+  if (lay.closed) return { ok: false, why: 'The track is finished! Press RIDE, or Undo to change it.' };
+  const c = lay.cur;
+  if (c.x < 0 || c.z < 0 || c.x >= GX || c.z >= GZ) return { ok: false, why: 'The track ends at the fence. Press Undo and turn sooner.' };
+  const r = plan(type, lay.cur, lay.occ, false);
+  return r.ok ? { ok: true } : { ok: false, why: r.why };
+}
+
+const wrapA = a => { while (a > Math.PI) a -= 2 * Math.PI; while (a < -Math.PI) a += 2 * Math.PI; return a; };
+
+// Turns a layout into a smooth path: sample points with a frame (tangent, up, right) and distance along the track.
+export function buildPath(lay) {
+  const n0 = lay.points.length, nseg = n0 - 1, closed = lay.closed;
+  let cp = lay.points.map(q => q.p);
+  if (closed) cp = cp.slice(0, -1);
+  const curve = new THREE.CatmullRomCurve3(cp, closed, 'centripetal');
+  const K = 12, P = [], SEG = [];
+  for (let i = 0; i < nseg; i++) for (let k = 0; k < K; k++) { P.push(curve.getPoint((i + k / K) / nseg)); SEG.push(i); }
+  P.push(closed ? P[0].clone() : curve.getPoint(1)); SEG.push(nseg - 1);
+  const M = P.length, S = new Float64Array(M), T = [], N = [], B = [], PI = new Int32Array(M), F = new Float64Array(M), KV = new Float64Array(M), LOOP = [];
+  for (let i = 1; i < M; i++) S[i] = S[i - 1] + P[i].distanceTo(P[i - 1]);
+  const L = S[M - 1];
+  const idx = i => closed ? ((i % (M - 1)) + (M - 1)) % (M - 1) : Math.max(0, Math.min(M - 1, i));
+  for (let i = 0; i < M; i++) {
+    T.push(P[idx(i + 1)].clone().sub(P[idx(i - 1)]).normalize());
+    const tag = lay.points[SEG[i] + 1];
+    PI[i] = tag.pi; LOOP.push(tag.loop);
+    F[i] = tag.loop || lay.pieces[tag.pi].type === 'loop' ? lay.pieces[tag.pi].lv * 10 : (P[i].y - BASE) / H * 10;
+  }
+  if (closed) { PI[M - 1] = PI[0]; LOOP[M - 1] = LOOP[0]; F[M - 1] = F[0]; }
+  // how hard the track turns (for banking) and how hard it crests (for airtime)
+  const kap = new Float64Array(M);
+  for (let i = 0; i < M; i++) {
+    const a = idx(i - 1), b = idx(i + 1);
+    let ds = S[b] - S[a]; if (ds <= 0) ds += L; if (ds <= 0) ds = 1;
+    if (!LOOP[i]) {
+      kap[i] = wrapA(Math.atan2(T[b].z, T[b].x) - Math.atan2(T[a].z, T[a].x)) / ds;
+      KV[i] = (T[b].y - T[a].y) / ds;
+    }
+  }
+  const smooth = (arr, w) => { const out = new Float64Array(M); for (let i = 0; i < M; i++) { let s = 0; for (let k = -w; k <= w; k++) s += arr[idx(i + k)]; out[i] = s / (2 * w + 1); } return out; };
+  const bank = smooth(smooth(kap, 5), 5), kv = smooth(KV, 3);
+  const Y = new THREE.Vector3(0, 1, 0);
+  for (let i = 0; i < M; i++) {
+    let n;
+    if (LOOP[i]) { const d = P[i].clone().sub(LOOP[i].c); d.addScaledVector(LOOP[i].rt, -d.dot(LOOP[i].rt)); n = d.normalize().negate(); }
+    else {
+      n = Y.clone().addScaledVector(T[i], -T[i].y).normalize();
+      const b = Math.max(-0.6, Math.min(0.6, bank[i] * 2.2)), side = T[i].clone().cross(n);
+      n.multiplyScalar(Math.cos(b)).addScaledVector(side, Math.sin(b));
+    }
+    n.addScaledVector(T[i], -n.dot(T[i])).normalize();
+    N.push(n); B.push(T[i].clone().cross(n).normalize());
+  }
+  // where each piece starts and ends along the track
+  const range = lay.pieces.map(() => [Infinity, -Infinity]);
+  for (let i = 0; i < M - 1; i++) { const r = range[PI[i]]; r[0] = Math.min(r[0], S[i]); r[1] = Math.max(r[1], S[i + 1]); }
+  // things that happen along the way: drops, loops, tunnels, rockets
+  const events = [];
+  let top = 0, bot = 0;
+  const close = () => { const ft = Math.round((F[top] - F[bot]) / 10) * 10; if (ft >= 10) events.push({ type: 'drop', s: S[bot], s0: S[top], ft }); };
+  for (let i = 1; i < M; i++) {
+    if (F[i] > F[top] && bot === top) top = bot = i;
+    else if (F[i] < F[bot]) bot = i;
+    else if (F[i] > F[bot] + 5) { close(); top = bot = i; }   // 5 ft: the curve wobbles a foot or so on a flat after a drop
+  }
+  close();
+  lay.pieces.forEach((p, i) => {
+    if (p.type === 'loop') events.push({ type: 'loop', s: range[i][1] - 1, s0: range[i][0] + U });
+    if (p.type === 'tun') events.push({ type: 'tun', s: (range[i][0] + range[i][1]) / 2, s0: range[i][0], pi: i });
+    if (p.type === 'boost') events.push({ type: 'boost', s: (range[i][0] + range[i][1]) / 2, s0: range[i][0] });
+  });
+  events.sort((a, b) => a.s - b.s);
+
+  const path = { P, T, N, B, S, PI, F, kv, L, M, closed, events, range, lay };
+  path.at = (s, o) => {
+    o = o || { p: new THREE.Vector3(), t: new THREE.Vector3(), n: new THREE.Vector3(), b: new THREE.Vector3() };
+    if (closed) s = ((s % L) + L) % L;
+    else if (s < 0) { o.p.copy(P[0]).addScaledVector(T[0], s); o.t.copy(T[0]); o.n.copy(N[0]); o.b.copy(B[0]); o.i = 0; o.pi = PI[0]; o.ft = F[0]; o.kv = 0; return o; }
+    else if (s >= L) { o.p.copy(P[M - 1]).addScaledVector(T[M - 1], s - L); o.t.copy(T[M - 1]); o.n.copy(N[M - 1]); o.b.copy(B[M - 1]); o.i = M - 1; o.pi = PI[M - 1]; o.ft = F[M - 1]; o.kv = 0; return o; }
+    let lo = 0, hi = M - 1;
+    while (hi - lo > 1) { const m = (lo + hi) >> 1; if (S[m] <= s) lo = m; else hi = m; }
+    const k = (s - S[lo]) / ((S[hi] - S[lo]) || 1);
+    o.p.lerpVectors(P[lo], P[hi], k); o.t.lerpVectors(T[lo], T[hi], k).normalize();
+    o.n.lerpVectors(N[lo], N[hi], k).normalize(); o.b.crossVectors(o.t, o.n).normalize();
+    o.i = lo; o.pi = PI[lo]; o.ft = (P[lo].y + (P[hi].y - P[lo].y) * k - BASE) / H * 10; o.kv = kv[lo];
+    return o;
+  };
+  return path;
+}
+
+// ---------- the ride ----------
+export function createRide(path) {
+  return {
+    path, lay: path.lay, s: S0, v: 0, t: 0, phase: 'run', left: false, done: false, outcome: null,
+    topV: 0, maxFt: 0, evI: 0, got: [], air: 0, airCool: 0, back: false, backT: 0, refFt: 0, stall: null,
+    onLift: false, onBoost: false, bodies: null, flyT: 0, flop: 0, launch: null, fx: [],
+    o: path.at(0),
+  };
+}
+
+export function stepRide(st) {
+  const { path, lay, o } = st;
+  st.fx.length = 0;
+  if (st.done) return;
+  if (st.phase === 'fly') return stepFly(st);
+  st.t += DT;
+  let sy = 0, onLift = false, onBoost = false, onSta = false;
+  for (let c = 0; c < NCARS; c++) {
+    path.at(st.s - c * GAP, o);
+    sy += o.t.y;
+    const ty = lay.pieces[o.pi].type;
+    if (ty === 'lift') onLift = true; else if (ty === 'boost') onBoost = true; else if (ty === 'sta') onSta = true;
+  }
+  let a = -G * sy / NCARS;
+  if (st.v !== 0) a -= Math.sign(st.v) * (0.22 + 0.001 * st.v * st.v);
+  st.v += a * DT;
+  if (!st.left) { if (st.v < 6) st.v = Math.min(6, Math.max(st.v, 0) + 4 * DT); if (st.s > U + GAP * NCARS) st.left = true; }
+  if (onLift && st.v < 3.5) st.v = Math.min(3.5, Math.max(st.v, 0) + 8 * DT);
+  if (onBoost && st.v > -1 && st.v < 16) st.v = Math.min(16, Math.max(st.v, 0) + 22 * DT);
+  st.onLift = onLift; st.onBoost = onBoost;
+  path.at(st.s, o);
+  const ft = o.ft;
+  if (onLift || onBoost || !st.left) st.refFt = ft; else if (st.v > 0) st.refFt = Math.max(st.refFt, ft);
+  if (path.closed && st.left && st.s >= path.L - 2) {
+    const rem = path.L + S0 - st.s;
+    st.v = Math.max(1.5, Math.min(st.v, Math.sqrt(2 * 10 * Math.max(rem, 0)) + 0.3));
+    if (rem <= 0.03) { st.done = true; st.outcome = 'home'; st.v = 0; return; }
+  }
+  if (st.v < 0 && !st.back) { st.back = true; st.stall = { ft, refFt: st.refFt, type: lay.pieces[o.pi].type, s: st.s }; st.fx.push('stall'); }
+  if (st.back) {
+    st.backT += DT;
+    if (st.s <= S0 + 0.3 && st.v < 0) { st.done = true; st.outcome = 'stuck'; st.v = 0; return; }
+    if (st.backT > 6) { st.done = true; st.outcome = 'stuck'; return; }
+  }
+  st.s += st.v * DT;
+  if (st.v > st.topV) st.topV = st.v;
+  if (ft > st.maxFt) st.maxFt = ft;
+  st.airCool -= DT;
+  if (!st.back) {
+    while (st.evI < path.events.length && st.s >= path.events[st.evI].s) { const e = path.events[st.evI++]; st.got.push(e); st.fx.push(e); }
+    path.at(st.s - GAP, o);
+    if (st.air < 2 && st.airCool <= 0 && st.v * st.v * -o.kv > G * 1.15) { st.air++; st.airCool = 3; st.fx.push('air'); }
+  }
+  if (!path.closed && st.s >= path.L) startFly(st);
+  if (st.t > 400) { st.done = true; st.outcome = 'stuck'; if (!st.stall) st.stall = { ft, refFt: st.refFt, type: 'st', s: st.s }; }
+}
+
+function startFly(st) {
+  const { path, o } = st, v = Math.max(st.v, 1.2);
+  st.phase = 'fly'; st.bodies = []; st.fx.push('launch');
+  path.at(path.L, o);
+  st.launch = { p: o.p.clone(), t: o.t.clone(), v };
+  for (let c = 0; c < NCARS; c++) {
+    path.at(path.L - c * GAP, o);
+    st.bodies.push({ kind: 'car', i: c, p: o.p.clone().addScaledVector(o.n, 0.5), v: st.launch.t.clone().multiplyScalar(v * (1 - 0.06 * c)), r: 0.6, rest: false });
+    for (let k = 0; k < 2; k++) {
+      const j = c * 2 + k, side = k ? 1 : -1;
+      const vel = st.launch.t.clone().multiplyScalar(v * (0.94 + 0.045 * ((j * 5) % 6))).addScaledVector(o.n, 1.4 + 0.6 * (j % 3)).addScaledVector(o.b, side * (0.5 + 0.35 * c));
+      st.bodies.push({ kind: 'rider', i: j, p: o.p.clone().addScaledVector(o.n, 1.2).addScaledVector(o.b, side * 0.32), v: vel, r: 0.42, rest: false });
+    }
+  }
+}
+
+function stepFly(st) {
+  st.flyT += DT;
+  let moving = 0;
+  for (const b of st.bodies) {
+    if (b.rest) continue;
+    moving++;
+    b.v.y -= G * DT;
+    b.p.addScaledVector(b.v, DT);
+    if (b.p.y < b.r) {
+      b.p.y = b.r;
+      if (b.v.y < 0) {
+        if (b.v.y > -1.3) {
+          b.v.y = 0; const k = Math.max(0, 1 - 3.2 * DT); b.v.x *= k; b.v.z *= k;
+          if (Math.hypot(b.v.x, b.v.z) < 0.4) { b.rest = true; if (b.kind === 'rider') st.fx.push({ type: 'land', b }); }
+        } else { b.v.y = -b.v.y * 0.42; b.v.x *= 0.74; b.v.z *= 0.74; st.fx.push({ type: 'bounce', b }); }
+      }
+    }
+    if (b.kind === 'rider') { b.d = Math.hypot(b.p.x - st.launch.p.x, b.p.z - st.launch.p.z) * M2FT; if (b.d > st.flop) st.flop = b.d; }
+  }
+  if (!moving || st.flyT > 14) { st.done = true; st.outcome = 'fly'; }
+}
+
+export function screamsFor(st) {
+  const parts = [];
+  for (const e of st.got) {
+    if (e.type === 'drop' && e.ft >= 20) parts.push({ label: e.ft + ' ft drop', n: e.ft >= 60 ? 3 : e.ft >= 40 ? 2 : 1 });
+    if (e.type === 'loop') parts.push({ label: 'Loop', n: 2 });
+    if (e.type === 'tun') parts.push({ label: 'Boo Tunnel', n: 1 });
+    if (e.type === 'boost') parts.push({ label: 'Rocket', n: 1 });
+  }
+  for (let i = 0; i < st.air; i++) parts.push({ label: 'Tummy-flip hill', n: 1 });
+  const mph = Math.round(st.topV * MPH);
+  if (mph >= 30) parts.push({ label: 'Top speed ' + mph + ' mph', n: mph >= 60 ? 3 : mph >= 45 ? 2 : 1 });
+  return { parts, total: Math.min(10, parts.reduce((a, p) => a + p.n, 0)) };
+}
+
+export function resultOf(st) {
+  const sc = screamsFor(st);
+  return {
+    outcome: st.outcome, time: Math.round(st.t), topMph: Math.round(st.topV * MPH), maxFt: Math.round(st.maxFt / 5) * 5,
+    screams: sc.total, parts: sc.parts, hills: st.got.filter(e => e.type === 'drop').length, loops: st.got.filter(e => e.type === 'loop').length,
+    flopFt: Math.round(st.flop), stall: st.stall && { ft: Math.round(st.stall.ft), refFt: Math.round(st.stall.refFt), type: st.stall.type },
+    cost: st.lay.cost,
+  };
+}
+
+export function simulate(lay) {
+  const st = createRide(buildPath(lay));
+  let n = 0;
+  while (!st.done && n++ < 80000) stepRide(st);
+  return resultOf(st);
+}
+
+// ---------- jobs ----------
+const BASIC = ['st', 'l', 'r'];
+export const JOBS = [
+  { id: 'round', title: 'Round and Round', who: 'biscuit', say: 'Officer Biscuit here! Build me a track that goes around and comes back to the station.', pieces: BASIC,
+    req: { home: 1, maxCost: 150 }, bonus: { maxCost: 70 }, tip: 'Four turns make a circle. The gold star on the ground is where the track has to end.' },
+  { id: 'moon', title: 'Up to the Moon', who: 'crooner', say: 'I want to sing to the moon! Take me at least 40 ft up, then bring me home.', pieces: [...BASIC, 'lift', 'dn'],
+    req: { home: 1, minFt: 40, maxCost: 400 }, bonus: { maxCost: 250 }, tip: 'A Chain Lift pulls the train up 20 ft. What goes up has to come back down before the station!' },
+  { id: 'fast', title: 'Speed Demon', who: 'bolt', say: 'FASTER. My bolts need to rattle. Hit 40 mph or more!', pieces: [...BASIC, 'lift', 'dn', 'dn2'],
+    req: { home: 1, minMph: 40, maxCost: 450 }, bonus: { minMph: 45 }, tip: 'Speed comes from height. The taller the drop, the faster the train.' },
+  { id: 'hills', title: 'Two Hills', who: 'rummage', say: 'Up, down, up, down! Two hills please. But the chain only has 2 lifts left in it.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2'],
+    req: { home: 1, minHills: 2, maxLifts: 2, maxCost: 500 }, bonus: { maxCost: 350 }, tip: 'A Hill Up has no chain. The train has to coast over it, so it must be lower than the drop before it.' },
+  { id: 'boo', title: 'Tunnel of Boo', who: 'boo', say: 'Boo! I love a good scare. Give me a ride worth 4 screams.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun'],
+    req: { home: 1, minScreams: 4, maxCost: 600 }, bonus: { minScreams: 6 }, tip: 'Big drops, Boo Tunnels and going fast all make screams.' },
+  { id: 'loop', title: 'Loop-de-Boo', who: 'clonk', say: 'CLONK WANT UPSIDE DOWN. One loop. All the way around.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun', 'loop'],
+    req: { home: 1, minLoops: 1, maxCost: 700 }, bonus: { minLoops: 2 }, tip: 'The loop is 30 ft tall. The train needs a drop taller than that right before it.' },
+  { id: 'gentle', title: 'Not Too Fast', who: 'clanky', say: 'My old bones rattle! Faster than 20 mph, but never over 30. And make it last 20 seconds.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun', 'loop'],
+    req: { home: 1, minMph: 20, maxMph: 30, minTime: 20, maxCost: 600 }, bonus: { maxCost: 400 }, tip: 'A 20 ft drop is about 26 mph. A 40 ft drop is about 35 mph. Too slow to last? Use two small hills.' },
+  { id: 'flop', title: 'FLOP!', who: 'snipper', say: 'Snip snip! Do NOT finish the track. Launch us off the end and make us fly 120 ft!', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun', 'loop', 'boost'],
+    req: { minFlop: 120, maxCost: 500 }, bonus: { minFlop: 200 }, tip: 'Go fast, then end the track on a Hill Up like a ski jump.' },
+  { id: 'long', title: 'The Long Haul', who: 'jack', say: 'No rush. I want a ride that lasts 40 seconds or more, and I only have $700.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun', 'loop', 'boost'],
+    req: { home: 1, minTime: 40, maxCost: 700 }, bonus: { minTime: 45 }, tip: 'A slow train takes longer. Little hills and long flat runs make the seconds add up.' },
+  { id: 'finale', title: 'The Screamliner', who: 'bones', say: 'The big one. 80 ft tall, a loop, and 8 screams. Make them hear it in the next town.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun', 'loop', 'boost'],
+    req: { home: 1, minFt: 80, minLoops: 1, minScreams: 8, maxCost: 900 }, bonus: { maxCost: 600 }, tip: 'Lift first, biggest drop next, then spend the speed on the loop and the tunnels.' },
+];
+
+// One line per rule. ok is true, false, or null when only a ride can tell.
+export function checkRules(rules, lay, res) {
+  const out = [], R = res, add = (label, ok, now) => out.push({ label, ok, now });
+  if (rules.home) add('Comes back to the station', R ? R.outcome === 'home' : lay.closed ? null : false, lay.closed ? '' : 'not joined up yet');
+  if (rules.minFlop) add('Riders fly ' + rules.minFlop + ' ft or more', R ? R.outcome === 'fly' && R.flopFt >= rules.minFlop : lay.closed ? false : null, R && R.outcome === 'fly' ? R.flopFt + ' ft' : '');
+  if (rules.minFt) add('Goes ' + rules.minFt + ' ft up or higher', R ? R.maxFt >= rules.minFt : lay.maxLv * 10 >= rules.minFt ? null : false, R ? R.maxFt + ' ft' : 'track reaches ' + lay.maxLv * 10 + ' ft');
+  if (rules.minMph && rules.maxMph) add('Top speed from ' + rules.minMph + ' to ' + rules.maxMph + ' mph', R ? R.topMph >= rules.minMph && R.topMph <= rules.maxMph : null, R ? R.topMph + ' mph' : '');
+  else if (rules.minMph) add('Top speed ' + rules.minMph + ' mph or more', R ? R.topMph >= rules.minMph : null, R ? R.topMph + ' mph' : '');
+  if (rules.minTime) add('Lasts ' + rules.minTime + ' seconds or more', R ? R.outcome === 'home' && R.time >= rules.minTime : null, R ? R.time + ' s' : '');
+  if (rules.minHills) add(rules.minHills + ' hills or more', R ? R.hills >= rules.minHills : null, R ? String(R.hills) : '');
+  if (rules.minLoops) add(rules.minLoops === 1 ? 'Goes around a loop' : rules.minLoops + ' loops', R ? R.loops >= rules.minLoops : (lay.count.loop || 0) >= rules.minLoops ? null : false, R ? String(R.loops) : '');
+  if (rules.minScreams) add(rules.minScreams + ' screams or more', R ? R.screams >= rules.minScreams : null, R ? String(R.screams) : '');
+  if (rules.maxLifts) add('Only ' + rules.maxLifts + ' Chain Lifts', (lay.count.lift || 0) <= rules.maxLifts, (lay.count.lift || 0) + ' used');
+  if (rules.maxCost) add('Costs $' + rules.maxCost + ' or less', lay.cost <= rules.maxCost, '$' + lay.cost);
+  return out;
+}
+export const allOk = list => list.every(x => x.ok === true);
+
+export const RIDERS = [
+  { id: 'biscuit', name: 'Biscuit', stars: 0 }, { id: 'crooner', name: 'Crooner', stars: 0 }, { id: 'bolt', name: 'Bolt', stars: 0 },
+  { id: 'boo', name: 'Boo', stars: 3 }, { id: 'rummage', name: 'Rummage', stars: 6 }, { id: 'clonk', name: 'Clonk', stars: 9 },
+  { id: 'clanky', name: 'Clanky', stars: 13 }, { id: 'snipper', name: 'Snipper', stars: 17 }, { id: 'jack', name: 'Jack', stars: 22 },
+  { id: 'bones', name: 'Boss Bones', stars: 30 },
+];
+export const PAINTS = [
+  { id: 'slime', name: 'Slime', stars: 0, c: 0x35d46a }, { id: 'grape', name: 'Grape', stars: 2, c: 0x8a4dff }, { id: 'pumpkin', name: 'Pumpkin', stars: 5, c: 0xff7a1a },
+  { id: 'ice', name: 'Ice', stars: 10, c: 0x4fd6ff }, { id: 'cherry', name: 'Cherry', stars: 15, c: 0xe8314a }, { id: 'gold', name: 'Gold', stars: 24, c: 0xffc93a },
+];
+
+export const parseSeq = str => str.trim().split(/\s+/).flatMap(tok => { const m = tok.match(/^(\w+?)(?:x(\d+))?$/); return Array(m[2] ? +m[2] : 1).fill(m[1]); });
