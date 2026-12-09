@@ -61,11 +61,20 @@ async function run(w, h, tag, full) {
     await page.click("#rideBtn"); await page.waitForTimeout(400); await page.click("#viewBtn"); await page.waitForTimeout(700); await shot("14-view-chase"); await page.click("#viewBtn"); await page.waitForTimeout(700); await shot("15-view-far");
     await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16-free-flop");
     say(/FLOP/.test(await page.textContent("#result h2")), `${tag} free build flop measures a distance`);
-    await page.click("#resMenu");
+    // more than one free coaster: a new one starts empty, the first is still there, and a reload keeps both
+    await page.click("#resFix"); await page.click("#slotNew"); await page.evaluate(() => window.__sl.setSeq("st l"));
+    say(await page.evaluate(() => window.__sl.B.seq.length === 2 && window.__sl.save.tracks.length === 2 && window.__sl.save.tracks[0].seq.length === 6), `${tag} a new free coaster leaves the first one alone`);
+    await shot("16b-free-slots"); await inside("free build");
+    await page.click('[data-slot="0"]');
+    say(await page.evaluate(() => window.__sl.B.seq.length === 6), `${tag} switching back loads the first coaster`);
+    await page.click('[data-slot="1"]'); await page.click("#slotDel"); await page.click("#slotDel");
+    say(await page.evaluate(() => window.__sl.save.tracks.length === 1 && window.__sl.B.seq.length === 6), `${tag} deleting a coaster keeps the other`);
+    await page.click("#slotNew"); await page.evaluate(() => window.__sl.setSeq("st st st"));
+    await page.click("#buildBack");
     say(await page.locator("#jobGrid .card.locked").count() === 0, `${tag} all ten jobs are open after finishing them`);
     await shot("17-menu-done");
     await page.reload(); await page.waitForFunction(() => window.__sl && window.__sl.screen === "title"); await page.click("#playBtn");
-    say(await page.evaluate(() => window.__sl.save && Object.keys(window.__sl.save.stars).length === 10), `${tag} a reload keeps the stars`);
+    say(await page.evaluate(() => window.__sl.save && Object.keys(window.__sl.save.stars).length === 10 && window.__sl.save.tracks.length === 2 && window.__sl.save.tracks[1].seq.length === 3), `${tag} a reload keeps the stars and both free coasters`);
     await page.click("#menuBack"); await page.click("#whoBtn"); await page.click("#whoList .warn"); await page.click("#whoList .warn");
     say(await page.locator("#whoList .row").count() === 0, `${tag} a player can be deleted`);
   }

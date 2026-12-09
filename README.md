@@ -19,7 +19,7 @@ Three files in `public/`, plus a vendored three.js. No image or audio files, and
 
 ### The track
 
-A track is a list of piece names after the station (`save.drafts[jobId]`, `save.free`). One grid square is 8 m and one level is 3 m, which every screen calls 10 ft.
+A track is a list of piece names after the station (`save.drafts[jobId]`, `save.tracks[n].seq`). One grid square is 8 m and one level is 3 m, which every screen calls 10 ft.
 
 | Piece | Cost | What it does |
 | --- | --- | --- |
@@ -49,7 +49,7 @@ Screams are the excitement score: drops of 20 ft or more, loops, tunnels, rocket
 
 ### Jobs
 
-`JOBS` in `core.js`. Each has a rider, a budget, rules (`req`) and a bonus rule. Stars: one for the job, one for the bonus, one for guessing right before the ride that it would work. Stars unlock riders and paint (`RIDERS`, `PAINTS`). Free Build has every piece and no budget.
+`JOBS` in `core.js`. Each has a rider, a budget, rules (`req`) and a bonus rule. Stars: one for the job, one for the bonus, one for guessing right before the ride that it would work. Stars unlock riders and paint (`RIDERS`, `PAINTS`). Free Build has every piece and no budget, and keeps up to eight coasters (`save.tracks`, `save.slot`); each saves by itself as it's built.
 
 ### Saves and hooks
 

@@ -79,6 +79,8 @@
   .rules li i { font-style: normal; width: 1.4rem; flex: none; text-align: center; }
   .rules li span { color: #b9a8e8; margin-left: auto; white-space: nowrap; }
   .rules li.ok { color: var(--g); } .rules li.no { color: #ffb0b8; }
+  .slots { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
+  .slots button { padding: .45rem .7rem; font-size: 1.05rem; }
   .tip { margin-top: .7rem; font-size: .98rem; font-weight: 400; color: #ffe1a8; border-top: .1rem dashed #ffffff33; padding-top: .6rem; }
   #money { font-size: 2.3rem; color: var(--g); }
   #money.over { color: var(--bad); }
@@ -153,7 +155,7 @@
     <div class="sub" style="font-size:1.2rem">Riders are lining up. Each one wants a different ride. Build it, test it, and earn stars.</div>
     <div id="jobGrid"></div>
     <div class="low">
-      <div class="card" id="freeCard"><div class="em">🛠️🎢</div><div class="t" style="font-size:1.7rem">Free Build</div><div class="who">Every piece. No budget. Build anything.</div></div>
+      <div class="card" id="freeCard"><div class="em">🛠️🎢</div><div class="t" style="font-size:1.7rem">Free Build</div><div class="who" id="freeNote">Every piece. No budget. Build anything.</div></div>
       <div class="card" id="crewCard"><div class="em">🚃</div><div class="t" style="font-size:1.5rem">My Train</div><div class="who" id="crewNote"></div></div>
       <div class="card" id="records"></div>
     </div>

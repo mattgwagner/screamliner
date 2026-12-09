@@ -522,6 +522,7 @@ function showMenu() {
   });
   const b = save.best;
   $('#records').innerHTML = `<div class="t" style="font-size:1.4rem;font-weight:700">🏆 My records</div>Fastest: <b>${b.mph} mph</b><br>Highest: <b>${b.ft} ft</b><br>Most screams: <b>${b.screams}</b><br>Longest flop: <b>${b.flop} ft</b>`;
+  $('#freeNote').textContent = slots().length > 1 ? slots().length + ' coasters saved. Build anything.' : 'Every piece. No budget. Build anything.';
   const un = C.RIDERS.filter(r => totalStars() >= r.stars).length; $('#crewNote').textContent = `${un} of ${C.RIDERS.length} riders unlocked`;
   show('menu');
 }
@@ -543,6 +544,25 @@ function showCrew() {
 
 // ---------- building ----------
 let B = null;
+// Free Build keeps up to eight coasters. Older saves had one, in save.free.
+const MAX_SLOTS = 8;
+function slots() {
+  if (!Array.isArray(save.tracks) || !save.tracks.length) save.tracks = [{ seq: save.free || [] }];
+  save.slot = clamp(save.slot | 0, 0, save.tracks.length - 1);
+  return save.tracks;
+}
+function pickSlot(i) { save.slot = i; AU.click(); setSeq(slots()[save.slot].seq); }
+function newSlot() {
+  const t = slots();
+  if (t.length >= MAX_SLOTS) { AU.buzz(); toast('That’s all ' + MAX_SLOTS + ' coaster spots. Delete one to make room.'); return; }
+  t.push({ seq: [] }); pickSlot(t.length - 1); toast('New coaster! Your other ones are saved.');
+}
+let delSure = 0;
+function delSlot() {
+  const t = slots();
+  if (Date.now() < delSure) { delSure = 0; if (t.length > 1) t.splice(save.slot, 1); else t[0].seq = []; AU.undo(); pickSlot(Math.min(save.slot, t.length - 1)); }
+  else { delSure = Date.now() + 2500; const b = $('#slotDel'); if (b) b.textContent = 'Sure? Tap again'; setTimeout(() => { const b2 = $('#slotDel'); if (b2) b2.textContent = '✖ Delete this coaster'; }, 2500); }
+}
 const orb = { yaw: 0.45, pitch: 0.72, dist: 78, target: V3(0, 4, 10), want: V3(0, 4, 10) };
 function openBuild(job) {
   stopDemo(); B = { job, seq: [], lay: null, path: null };
@@ -554,14 +574,14 @@ function openBuild(job) {
     if (job && !job.pieces.includes(t)) b.className = 'hide';
     b.onclick = () => addPiece(t); pal.append(b);
   });
-  setSeq(job ? save.drafts[job.id] || [] : save.free || [], true);
+  setSeq(job ? save.drafts[job.id] || [] : slots()[save.slot].seq, true);
   orb.yaw = 0.45; orb.pitch = 0.72; orb.dist = 78; orb.target.copy(orb.want);
   show('build');
 }
 function setSeq(seq, quiet) {
   B.lay = C.layout(seq); B.seq = B.lay.seq; B.path = C.buildPath(B.lay);
   rebuildTrack(B.lay, B.path); seatRiders(); placeTrain(B.path, S0);
-  if (B.job) save.drafts[B.job.id] = B.seq; else save.free = B.seq;
+  if (B.job) save.drafts[B.job.id] = B.seq; else slots()[save.slot].seq = B.seq;
   if (!quiet) persist();
   const cu = B.lay.cur, cc = C.cellCenter(cu.x, cu.z, cu.lv);
   cursor.position.copy(cc); cursor.rotation.y = -cu.h * Math.PI / 2;
@@ -574,7 +594,17 @@ function refreshBuild() {
   if (job) {
     const who = C.RIDERS.find(r => r.id === job.who);
     card.innerHTML = `<div class="who"><img src="${portraits[job.who]}" alt=""><div><h3>${esc(job.title)}</h3><div class="say">“${esc(job.say)}”</div></div></div><ul class="rules">${rulesHtml(C.checkRules(job.req, lay, null))}</ul><div class="tip">💀 Boss Bones: ${esc(job.tip)}</div><div class="tip" style="border:0;padding-top:.2rem;color:#c9b8ff">Bonus star: ${esc(C.checkRules(job.bonus, lay, null)[0].label)} · for ${esc(who.name)}</div>`;
-  } else card.innerHTML = `<h3 style="font-size:1.5rem;color:var(--g)">Free Build</h3><div class="say">Every piece is open and nothing costs stars. Leave the track unfinished to launch your riders off the end.</div><div class="tip">💀 Boss Bones: Speed comes from height. A hill with no chain has to be lower than the drop before it.</div>`;
+  } else {
+    const t = slots();
+    card.innerHTML = `<h3 style="font-size:1.5rem;color:var(--g)">Free Build</h3><div class="say">Every piece is open. Leave the track unfinished to launch your riders off the end.</div>
+      <div class="slots">${t.map((x, i) => `<button data-slot="${i}" class="${i === save.slot ? 'go' : ''}" title="${x.seq.length} pieces">🎢 ${i + 1}</button>`).join('')}${t.length < MAX_SLOTS ? '<button id="slotNew">＋ New</button>' : ''}</div>
+      <div class="sub" style="font-size:.95rem;margin-top:.4rem">Coaster ${save.slot + 1} of ${t.length}. Every coaster saves by itself.</div>
+      <div style="margin-top:.5rem"><button id="slotDel" class="warn" style="font-size:.95rem;padding:.4rem .8rem">✖ Delete this coaster</button></div>
+      <div class="tip">💀 Boss Bones: Speed comes from height. A hill with no chain has to be lower than the drop before it.</div>`;
+    for (const b of card.querySelectorAll('[data-slot]')) b.onclick = () => pickSlot(+b.dataset.slot);
+    if ($('#slotNew')) $('#slotNew').onclick = newSlot;
+    $('#slotDel').onclick = delSlot;
+  }
   const max = job ? job.req.maxCost : 0, over = max && lay.cost > max;
   $('#money').className = over ? 'over' : ''; $('#money').innerHTML = `$${lay.cost}` + (max ? ` <small>of $${max}</small>` : ' <small>spent</small>');
   $('#bar').className = over ? 'over' : ''; $('#bar').style.display = max ? '' : 'none'; $('#bar').firstElementChild.style.width = (max ? clamp(lay.cost / max, 0, 1) * 100 : 0) + '%';
