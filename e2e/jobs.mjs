@@ -11,6 +11,9 @@ export const SOLVE = {
   flop: 'liftx3 st dn2x3 up',
   long: 'stx7 l st l lift st dn2 stx3 lift st dn2 stx3 l st l stx4',
   finale: 'liftx4 l l dn2x4 loop tun l l stx2',
+  twist: 'liftx4 l l dn2x4 cork cork l l stx3',
+  leap: 'liftx3 l l dn2x3 jump l l st',
+  moonshot: 'stx3 boost up',
 };
 // answers that also earn each job's bonus star
 export const BONUS = {
@@ -19,6 +22,8 @@ export const BONUS = {
   boo: 'liftx3 st l l st dn2x3 tun tun l l st',
   loop: 'liftx4 l l dn2x4 loop loop l l stx3',
   long: 'stx7 l st l lift st dn2 stx2 lift st dn2 stx1 lift st dn2 l st l stx4',
+  leap: 'liftx4 l l dn2x4 jump jump l l stx3',
+  moonshot: 'liftx3 boost dn2x3 up',
 };
 let bad = 0;
 const say = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + msg); };
@@ -27,14 +32,14 @@ const sim = s => C.simulate(C.layout(C.parseSeq(s)));
 if (import.meta.main ?? true) {
   for (const job of C.JOBS) {
     const want = C.parseSeq(SOLVE[job.id]), lay = C.layout(want);
-    const res = C.simulate(lay);
+    const res = C.simulate(lay, C.PARKS[job.park || 'haunt']);
     const rules = C.checkRules(job.req, lay, res), bonus = C.checkRules(job.bonus, lay, res);
     const used = lay.seq.every(t => job.pieces.includes(t));
     say(C.allOk(rules) && used && lay.seq.length === want.length, `${job.id}: ${res.outcome} $${lay.cost} ${res.topMph}mph ${res.maxFt}ft ${res.time}s screams ${res.screams} hills ${res.hills} loops ${res.loops} flop ${res.flopFt}ft bonus:${C.allOk(bonus)} placed ${lay.seq.length}/${want.length}`);
     if (verbose || !C.allOk(rules)) console.log('     ', rules.filter(r => verbose || r.ok !== true).map(r => `${r.label}=${r.ok}(${r.now})`).join(' | '), res.stall || '');
   }
   for (const job of C.JOBS) {
-    const want = C.parseSeq(BONUS[job.id]), lay = C.layout(want), res = C.simulate(lay);
+    const want = C.parseSeq(BONUS[job.id]), lay = C.layout(want), res = C.simulate(lay, C.PARKS[job.park || 'haunt']);
     say(C.allOk(C.checkRules(job.req, lay, res)) && C.allOk(C.checkRules(job.bonus, lay, res)) && lay.seq.every(t => job.pieces.includes(t)) && lay.seq.length === want.length, `${job.id} bonus star is reachable ($${lay.cost})`);
   }
   // the lessons the game teaches have to be true in the physics
@@ -42,6 +47,11 @@ if (import.meta.main ?? true) {
   say(sim('liftx2 st dn2x2 upx3 st').outcome === 'fly', 'a hill 10 ft lower than the drop makes it');
   say(sim('liftx2 dn2 stx2 dn2 st r r stx9 r r st').hills === 1, 'two drops with a flat between them are one hill, not two');
   say(!C.canPlace(C.layout(C.parseSeq('stx8')), 'l').ok && /Undo/.test(C.canPlace(C.layout(C.parseSeq('stx8')), 'l').why), 'a track run to the fence says to undo');
+  say(sim('lift dn2 jump up up').fell && sim('lift dn2 jump up up').outcome === 'fly', 'a train that rolls back onto a Fire Jump goes in the pit');
+  say(sim('lift up dn jump st').fell === false || sim('st jump st').fell, 'a slow train does not clear a Fire Jump');
+  say(sim('st jump st').fell && sim('liftx2 dn2x2 jump st').jumps === 1, 'slow falls in, fast clears');
+  say(C.decodeTrack('D') === null && C.decodeTrack('') === null && C.decodeTrack('S999K').dropped && C.decodeTrack(C.encodeTrack(C.parseSeq(SOLVE.finale), 'moon')).park === 'moon', 'share codes refuse junk and round-trip');
+  { const pth = C.buildPath(C.layout(C.parseSeq(SOLVE.twist))); let low = 9; for (let i = 0; i < pth.M; i++) low = Math.min(low, pth.P[i].y + pth.N[i].y * 1.7); say(low > 0.6, 'a rider upside down in a ground-level Twister stays above the ground (' + low.toFixed(2) + ' m)'); }
   say(sim('lift dn2 loop st').outcome === 'stuck', 'a 20 ft drop cannot make a 30 ft loop');
   say(sim('liftx2 dn2x2 loop st').outcome === 'fly', 'a 40 ft drop makes the loop');
   say(sim('st l l stx2 l l').outcome === 'home', 'a small flat circuit rolls home on the launch alone');

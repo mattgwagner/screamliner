@@ -1,6 +1,6 @@
 # Screamliner
 
-A haunted fairground at night. Lay roller-coaster track one piece at a time, fill the train with friends from the other games, then ride it yourself from the second car. Ten riders each want a different ride. Leave the track unfinished and the train shoots off the end, and the game measures how far everybody flew.
+A haunted fairground at night. Lay roller-coaster track one piece at a time, fill the train with friends from the other games, then ride it yourself from the second car. Thirteen riders each want a different ride. Leave the track unfinished and the train shoots off the end, and the game measures how far everybody flew.
 
 ## Run it
 
@@ -30,6 +30,8 @@ A track is a list of piece names after the station (`save.drafts[jobId]`, `save.
 | Loop | $100 | 30 ft tall, two squares long |
 | Boo Tunnel | $50 | A scare |
 | Rocket | $60 | Pushes the train to 35 mph |
+| Twister | $80 | Two squares. Rolls the train all the way over |
+| Fire Jump | $70 | Two squares with the rails missing in the middle. Needs 22 mph, or the train goes in the pit |
 
 `layout()` walks the list and stops at the first piece that doesn't fit. A track that arrives back at the station entry, level and heading is closed. Two pieces can share a square if they are 20 ft apart in height.
 
@@ -47,6 +49,16 @@ What that teaches, without a label on screen: speed comes from height (20 ft is 
 
 Screams are the excitement score: drops of 20 ft or more, loops, tunnels, rockets, tummy-flip hills and top speed.
 
+### Parks
+
+`PARKS` in `core.js`: the haunted fairground, and the same plot on the Moon with one-sixth gravity and no air drag. Free Build picks a park per coaster, and a job can name one (`park: 'moon'`). On the Moon a drop makes much less speed, so flops from a drop go about as far as on Earth; a Rocket's 35 mph doesn't depend on gravity and sends riders about 900 ft.
+
+### Photo, codes, hands up
+
+- A second camera in front of the train takes one picture partway down the biggest drop (`photoSpot`, `takePhoto`), and the result card shows it.
+- **Share code**: `encodeTrack` / `decodeTrack` turn a coaster into letters and counts a friend can type (`C4L2B4OT`, `M-` in front for the Moon). A loaded code goes into a new coaster spot.
+- During the ride, Space or 🙌 raises everyone's hands and H or 📯 honks.
+
 ### Jobs
 
 `JOBS` in `core.js`. Each has a rider, a budget, rules (`req`) and a bonus rule. Stars: one for the job, one for the bonus, one for guessing right before the ride that it would work. Stars unlock riders and paint (`RIDERS`, `PAINTS`). Free Build has every piece and no budget, and keeps up to eight coasters (`save.tracks`, `save.slot`); each saves by itself as it's built.
@@ -58,5 +70,5 @@ Screams are the excitement score: drops of 20 ft or more, loops, tunnels, rocket
 
 ## Tests
 
-- `e2e/jobs.mjs` (no browser): every job has a known answer that passes, every bonus star is reachable, and the lessons are true in the physics (a coasting hill as tall as the drop gets stuck, a 20 ft drop can't make the loop).
+- `e2e/jobs.mjs` (no browser): every job has a known answer that passes, every bonus star is reachable, and the lessons are true in the physics (a coasting hill as tall as the drop gets stuck, a 20 ft drop can't make the loop, a slow train doesn't clear a Fire Jump). It also checks share codes and that an upside-down rider in a Twister stays above the ground.
 - `e2e/play.mjs`: clicks through the whole game at 1920×1080 and the first job at 1366×768. Adds a player, builds job 1 by clicking and job 2 by keyboard, rides all ten jobs, checks a stuck train explains itself, flops in Free Build, switches camera views, reloads, deletes the player. It fails on any console error or any button outside the window. Screenshots land in `shots/`.

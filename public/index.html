@@ -44,13 +44,13 @@
   #sMenu .head { display: flex; align-items: center; gap: 1.2rem; }
   #sMenu .head h2 { font-size: 2.6rem; color: var(--g); text-shadow: 0 .2rem 0 #0c5c2c; flex: 1; }
   .pill { background: #0b0620cc; border-radius: 2rem; padding: .5rem 1.1rem; font-size: 1.3rem; pointer-events: auto; }
-  #jobGrid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 1rem; }
+  #jobGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: .8rem; }
   .card { position: relative; background: #1d1240ee; border: .16rem solid #ffffff22; border-radius: 1.1rem; padding: .9rem; text-align: center; cursor: pointer; color: var(--ink); box-shadow: 0 .3rem 0 #0b0620; }
   .card:hover { border-color: var(--g); filter: brightness(1.15); }
   .card.locked { opacity: .6; cursor: default; filter: grayscale(.6); }
   .card .num { position: absolute; left: .7rem; top: .5rem; font-size: 1.2rem; color: #c9b8ff; }
-  .card img { width: 6.5rem; height: 6.5rem; border-radius: 50%; background: radial-gradient(#3a2a78, #130a2c); display: block; margin: .2rem auto .4rem; }
-  .card .t { font-size: 1.25rem; }
+  .card img { width: 5.4rem; height: 5.4rem; border-radius: 50%; background: radial-gradient(#3a2a78, #130a2c); display: block; margin: .2rem auto .4rem; }
+  .card .t { font-size: 1.12rem; }
   .card .who { font-size: .95rem; color: #c9b8ff; font-weight: 400; }
   .stars { font-size: 1.5rem; color: #4a3b78; letter-spacing: .1rem; }
   .stars b { color: var(--gold); text-shadow: 0 0 .6rem #ffd23e88; }
@@ -90,7 +90,7 @@
   #bar.over div { background: var(--bad); }
   #endInfo { font-size: 1.05rem; font-weight: 400; color: #e9dcff; line-height: 1.5; }
   #palette { position: absolute; left: 50%; bottom: 1.2rem; transform: translateX(-50%); display: flex; gap: .55rem; padding: .7rem; }
-  #palette button { width: 6.3rem; padding: .5rem .2rem .4rem; font-size: .92rem; line-height: 1.25; }
+  #palette button { width: 5.7rem; padding: .5rem .2rem .4rem; font-size: .92rem; line-height: 1.25; }
   #palette button .ic { font-size: 2rem; display: block; line-height: 1.15; }
   #palette button .pr { color: var(--gold); display: block; }
   #palette button .ky { position: absolute; }
@@ -133,6 +133,11 @@
   #result .unlock { margin-top: .7rem; text-align: center; color: var(--gold); font-size: 1.3rem; }
   #result .row { display: flex; gap: .8rem; justify-content: center; margin-top: 1.1rem; flex-wrap: wrap; }
   .sub { font-weight: 400; color: #c9b8ff; }
+  .photo { position: relative; margin: .9rem auto 0; width: 92%; transform: rotate(-1.5deg); border: .35rem solid #fff; border-radius: .3rem; box-shadow: 0 .5rem 1.4rem #000a; }
+  .photo img { display: block; width: 100%; }
+  .photo span { position: absolute; left: .5rem; bottom: .4rem; font-size: .95rem; background: #0b0620cc; border-radius: .5rem; padding: .1rem .5rem; }
+  #code .panel { width: 40rem; text-align: center; }
+  #codeOut { font-size: 2rem; letter-spacing: .15rem; color: var(--g); background: #0b0620; border-radius: .8rem; padding: .7rem; margin: .6rem 0 1.2rem; user-select: text; word-break: break-all; }
 </style>
 </head>
 <body>
@@ -181,7 +186,7 @@
   </div>
 
   <div id="sRide" class="scr hud">
-    <div id="rideBtns"><button id="viewBtn">👀 View</button><button id="fastBtn">⏩ Fast</button><button id="stopBtn" class="warn">✖ Stop</button></div>
+    <div id="rideBtns"><button id="handsBtn" title="Space">🙌 Hands up</button><button id="hornBtn" title="H">📯 Horn</button><button id="viewBtn">👀 View</button><button id="fastBtn">⏩ Fast</button><button id="stopBtn" class="warn">✖ Stop</button></div>
     <div id="pop"></div>
     <div id="gauges">
       <div class="gauge"><b id="gMph">0</b><small>mph</small></div>
@@ -197,6 +202,16 @@
     <ul class="rules" id="guessRules" style="text-align:left"></ul>
     <div class="row"><button id="guessYes" class="go big">👍 Yes!</button><button id="guessNo" class="big">👎 Not yet</button></div>
     <div style="margin-top:1rem"><button id="guessBack">⬅ Keep building</button></div>
+  </div></div>
+
+  <div id="code" class="modal"><div class="panel center">
+    <h2 style="font-size:2rem;color:var(--g)">Share this coaster</h2>
+    <p class="sub">A friend types this code into their game to get your coaster.</p>
+    <div id="codeOut"></div>
+    <p class="sub">Got a code from a friend? Type it here.</p>
+    <div style="display:flex;gap:.7rem;margin-top:.5rem"><input id="codeIn" maxlength="120" autocomplete="off" placeholder="Type a code"><button id="codeLoad" class="go">Load it</button></div>
+    <div id="codeMsg" style="min-height:1.6rem;margin-top:.5rem;color:var(--bad)"></div>
+    <button id="codeClose">⬅ Back</button>
   </div></div>
 
   <div id="result" class="modal"><div class="panel center" id="resultBody"></div></div>

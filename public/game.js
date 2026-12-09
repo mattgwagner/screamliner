@@ -146,8 +146,9 @@ function label(text, { size = 3, color = '#fff', bg = 'rgba(11,6,32,.85)', edge 
   sp.scale.set(size * w / 96, size, 1); sp.renderOrder = 10; return sp;
 }
 
-const world = { ghosts: [], bats: [], grid: null, fw: [], inst: [], trees: [] };
+const world = { ghosts: [], bats: [], grid: null, fw: [], inst: [], trees: [], haunt: [], moonG: null, park: 'haunt' };
 function buildWorld() {
+  const hs = o => { world.haunt.push(o); scene.add(o); return o; };
   // sky
   const sky = mesh(new THREE.SphereGeometry(1800, 32, 16), new THREE.ShaderMaterial({
     side: THREE.BackSide, depthWrite: false, fog: false,
@@ -160,18 +161,18 @@ function buildWorld() {
   for (let i = 0; i < 900; i++) { const a = Math.random() * 6.283, e = Math.asin(0.08 + Math.random() * 0.92), r = 1700; sp.push(Math.cos(a) * Math.cos(e) * r, Math.sin(e) * r, Math.sin(a) * Math.cos(e) * r); const b = 0.5 + Math.random() * 0.5; sc.push(b, b, b * (0.8 + Math.random() * 0.2)); }
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.Float32BufferAttribute(sp, 3)); sg.setAttribute('color', new THREE.Float32BufferAttribute(sc, 3));
   world.stars = new THREE.Points(sg, new THREE.PointsMaterial({ size: 2.2, sizeAttenuation: false, vertexColors: true, fog: false, depthWrite: false })); scene.add(world.stars);
-  const moon = ball(95, bas(0xfff2c2, { fog: false }), -520, 520, -1250, 24, 16); scene.add(moon);
+  const moon = ball(95, bas(0xfff2c2, { fog: false }), -520, 520, -1250, 24, 16); hs(moon);
   for (const [x, y, r] of [[-30, 20, 18], [25, -25, 12], [35, 30, 9], [-15, -40, 8]]) moon.add(mesh(new THREE.CircleGeometry(r, 16), bas(0xe2cf96, { fog: false }), x, y, 96));
-  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xfff0b0, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, opacity: 0.55 })); halo.scale.set(620, 620, 1); halo.position.copy(moon.position); scene.add(halo);
+  const halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xfff0b0, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, opacity: 0.55 })); halo.scale.set(620, 620, 1); halo.position.copy(moon.position); hs(halo);
   world.moon = [moon, halo, sky, world.stars];
 
-  scene.add(new THREE.HemisphereLight(0x9c94ff, 0x1c3324, 1.25));
+  world.hemi = new THREE.HemisphereLight(0x9c94ff, 0x1c3324, 1.25); scene.add(world.hemi);
   const sun = new THREE.DirectionalLight(0xc9d6ff, 1.5); sun.position.set(-0.5, 0.8, -0.6); scene.add(sun);
   const warm = new THREE.DirectionalLight(0xff9a4a, 0.5); warm.position.set(0.6, 0.3, 0.8); scene.add(warm);
 
   // ground and the build plot
-  const ground = mesh(new THREE.CircleGeometry(1500, 48), lam(0x14251c)); ground.rotation.x = -Math.PI / 2; scene.add(ground);
-  const plot = mesh(new THREE.PlaneGeometry(GX * U + 6, GZ * U + 6), lam(0x1c3528)); plot.rotation.x = -Math.PI / 2; plot.position.y = 0.03; scene.add(plot);
+  const ground = mesh(new THREE.CircleGeometry(1500, 48), lam(0x14251c)); ground.rotation.x = -Math.PI / 2; scene.add(ground); world.ground = ground;
+  const plot = mesh(new THREE.PlaneGeometry(GX * U + 6, GZ * U + 6), lam(0x1c3528)); plot.rotation.x = -Math.PI / 2; plot.position.y = 0.03; world.plot = plot; scene.add(plot);
   const gp = [];
   for (let i = 0; i <= GX; i++) { const x = (i - GX / 2) * U; gp.push(x, 0.08, -GZ * U / 2, x, 0.08, GZ * U / 2); }
   for (let i = 0; i <= GZ; i++) { const z = (i - GZ / 2) * U; gp.push(-GX * U / 2, 0.08, z, GX * U / 2, 0.08, z); }
@@ -192,20 +193,20 @@ function buildWorld() {
   const outside = (rmin, rmax) => { for (; ;) { const a = rnd() * 6.283, r = rmin + rnd() * (rmax - rmin), x = Math.cos(a) * r, z = Math.sin(a) * r * 0.85; if (Math.abs(x) > hx + 5 || Math.abs(z) > hz + 5) return [x, z]; } };
   const pines = new THREE.InstancedMesh(new THREE.ConeGeometry(1, 1, 7), lam(0x10301f), 230), q = new THREE.Quaternion();
   for (let i = 0; i < 230; i++) { const [x, z] = outside(62, 420), s = 5 + rnd() * 9; pines.setMatrixAt(i, m4.compose(V3(x, s * 1.4, z), q, V3(s * 0.7, s * 2.8, s * 0.7))); }
-  scene.add(pines); world.inst.push(pines);
+  hs(pines); world.inst.push(pines);
   const pk = new THREE.InstancedMesh(new THREE.SphereGeometry(1, 10, 8), lam(0xff7a1a, { emissive: 0x7a2a00 }), 46), pglow = [];
   for (let i = 0; i < 46; i++) { const [x, z] = outside(58, 130), s = 0.7 + rnd() * 1.1; pk.setMatrixAt(i, m4.compose(V3(x, s * 0.75, z), q, V3(s, s * 0.8, s))); pglow.push(x, s * 0.9, z); }
-  scene.add(pk); world.inst.push(pk);
+  hs(pk); world.inst.push(pk);
   const pgg = new THREE.BufferGeometry(); pgg.setAttribute('position', new THREE.Float32BufferAttribute(pglow, 3));
-  scene.add(new THREE.Points(pgg, new THREE.PointsMaterial({ size: 7, map: GLOW, color: 0xffa23a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })));
+  hs(new THREE.Points(pgg, new THREE.PointsMaterial({ size: 7, map: GLOW, color: 0xffa23a, transparent: true, opacity: 0.6, blending: THREE.AdditiveBlending, depthWrite: false })));
   const gs = new THREE.InstancedMesh(new THREE.BoxGeometry(1.5, 2.4, 0.4), lam(0x6f6a86), 28);
   for (let i = 0; i < 28; i++) { const x = -hx - 14 - (i % 7) * 5 - rnd() * 2, z = 6 + Math.floor(i / 7) * 6 + rnd() * 2; gs.setMatrixAt(i, m4.compose(V3(x, 1.1, z), q.setFromEuler(new THREE.Euler(0, rnd() * 0.5 - 0.25, rnd() * 0.24 - 0.12)), V3(1, 0.8 + rnd() * 0.5, 1))); }
-  scene.add(gs); world.inst.push(gs);
+  hs(gs); world.inst.push(gs);
   for (let i = 0; i < 9; i++) {   // bare trees
     const [x, z] = outside(60, 110), t = new THREE.Group(), m = lam(0x1d1430);
     t.add(cyl(0.5, 0.9, 9, m, 0, 4.5, 0, 6));
     for (let k = 0; k < 4; k++) { const b = cyl(0.14, 0.34, 5.5, m, 0, 0, 0, 5); b.position.set(Math.cos(k * 1.7) * 1.6, 8.2 + k * 0.6, Math.sin(k * 1.7) * 1.6); b.rotation.set(Math.sin(k * 1.7) * 0.8, 0, -Math.cos(k * 1.7) * 0.8); t.add(b); }
-    t.position.set(x, 0, z); t.scale.setScalar(0.9 + rnd() * 0.7); scene.add(t); world.trees.push(t);
+    t.position.set(x, 0, z); t.scale.setScalar(0.9 + rnd() * 0.7); hs(t); world.trees.push(t);
   }
 
   // the haunted house on the hill
@@ -217,7 +218,7 @@ function buildWorld() {
   const r3 = cone(8.5, 14, roof, 17, 60, -2, 4); r3.rotation.y = Math.PI / 4; house.add(r3);
   for (const [x, y] of [[-8, 36], [0, 36], [8, 36], [-8, 27], [8, 27], [-16, 52], [-16, 42], [17, 44]]) house.add(box(3, 4.6, 0.3, win, x, y, x === -16 ? 8.2 : x === 17 ? 3.2 : 11.2));
   house.add(box(5, 8, 0.3, bas(0x5dff8f), 0, 23, 11.2));
-  house.position.set(-150, 0, -230); house.rotation.y = 0.45; scene.add(house);
+  house.position.set(-150, 0, -230); house.rotation.y = 0.45; hs(house);
 
   // the ghost wheel
   const wheel = new THREE.Group(), rim = bas(0x8a4dff), R = 34;
@@ -230,8 +231,8 @@ function buildWorld() {
   }
   const wg = new THREE.BufferGeometry(); wg.setAttribute('position', new THREE.Float32BufferAttribute(wb, 3)); wg.setAttribute('color', new THREE.Float32BufferAttribute(wc, 3));
   wheel.add(new THREE.Points(wg, new THREE.PointsMaterial({ size: 6, map: GLOW, vertexColors: true, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false })));
-  wheel.position.set(105, R + 8, -125); scene.add(wheel); world.wheel = wheel;
-  for (const s of [-1, 1]) { const leg = cyl(0.8, 1.2, R + 12, lam(0x2a1d4d), 105 + s * 9, (R + 8) / 2, -125 + 3, 6); leg.rotation.z = s * 0.24; scene.add(leg); }
+  wheel.position.set(105, R + 8, -125); hs(wheel); world.wheel = wheel;
+  for (const s of [-1, 1]) { const leg = cyl(0.8, 1.2, R + 12, lam(0x2a1d4d), 105 + s * 9, (R + 8) / 2, -125 + 3, 6); leg.rotation.z = s * 0.24; hs(leg); }
 
   // the big top
   const tc = document.createElement('canvas'); tc.width = 256; tc.height = 4; const tg = tc.getContext('2d');
@@ -239,15 +240,15 @@ function buildWorld() {
   const tt = new THREE.CanvasTexture(tc); tt.colorSpace = THREE.SRGBColorSpace;
   const tent = new THREE.Group(), tm = new THREE.MeshLambertMaterial({ map: tt, emissive: 0x1a0a22 });
   tent.add(cyl(22, 22, 12, tm, 0, 6, 0, 24), cone(25, 18, tm, 0, 21, 0, 24), cyl(0.3, 0.3, 8, lam(0x2a1d4d), 0, 33, 0, 5), box(4, 2.4, 0.2, bas(0x5dff8f), 2, 35.5, 0));
-  tent.position.set(140, 0, 92); scene.add(tent);
+  tent.position.set(140, 0, 92); hs(tent);
 
   // drifting ghosts and circling bats
-  for (let i = 0; i < 6; i++) { const g = makeGhost(); g.scale.setScalar(3 + (i % 3)); g.userData = { a: i * 1.05, r: 78 + (i % 3) * 22, h: 14 + i * 5, sp: 0.05 + (i % 2) * 0.03 }; scene.add(g); world.ghosts.push(g); }
+  for (let i = 0; i < 6; i++) { const g = makeGhost(); g.scale.setScalar(3 + (i % 3)); g.userData = { a: i * 1.05, r: 78 + (i % 3) * 22, h: 14 + i * 5, sp: 0.05 + (i % 2) * 0.03 }; hs(g); world.ghosts.push(g); }
   const wingG = new THREE.BufferGeometry(); wingG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, 0, 0, -0.5, 1.6, 0.2, 0], 3));
   for (let i = 0; i < 10; i++) {
     const b = new THREE.Group(), m = bas(0x05030c, { side: THREE.DoubleSide, fog: false }), l = mesh(wingG, m), r = mesh(wingG, m); r.scale.x = -1;
     b.add(l, r, ball(0.3, m, 0, 0, 0, 6, 5)); b.userData = { a: i * 0.9, r: 40 + i * 9, h: 32 + (i % 4) * 9, sp: 0.35 + (i % 3) * 0.12, l, r }; b.scale.setScalar(1.6);
-    scene.add(b); world.bats.push(b);
+    hs(b); world.bats.push(b);
   }
 
   // the station
@@ -257,6 +258,30 @@ function buildWorld() {
   const rf = box(U + 3.4, 0.4, 8.6, lam(0x241650), 0, BASE + 4.8, 0); st.add(rf, box(U + 3.6, 0.22, 0.22, trim, 0, BASE + 4.55, 4.3), box(U + 3.6, 0.22, 0.22, trim, 0, BASE + 4.55, -4.3));
   const sign = label('SCREAMLINER', { size: 1.7, color: '#5dff8f', edge: '#ff9a2e' }); sign.position.set(0, BASE + 6.4, 0); st.add(sign);
   st.position.set(c0.x, 0, c0.z); scene.add(st);
+
+  // the Moon park: craters, rocks, a flag and the Earth in the sky
+  const mg = new THREE.Group(), rock = lam(0x55556a);
+  const cr = new THREE.InstancedMesh(new THREE.RingGeometry(0.72, 1, 20), lam(0x4a4a5c), 70), cf = new THREE.InstancedMesh(new THREE.CircleGeometry(0.74, 20), lam(0x62627a), 70), flat = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
+  for (let i = 0; i < 70; i++) { const a = rnd() * 6.283, r = 20 + rnd() * 520, sc = 3 + rnd() * 16, x = Math.cos(a) * r, z = Math.sin(a) * r; cr.setMatrixAt(i, m4.compose(V3(x, 0.07, z), flat, V3(sc, sc, 1))); cf.setMatrixAt(i, m4.compose(V3(x, 0.05, z), flat, V3(sc, sc, 1))); }
+  const rk = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), rock, 90);
+  for (let i = 0; i < 90; i++) { const [x, z] = outside(62, 480), sc = 0.6 + rnd() * 3.4; rk.setMatrixAt(i, m4.compose(V3(x, sc * 0.4, z), q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), V3(sc, sc * 0.7, sc))); }
+  mg.add(cr, cf, rk); world.inst.push(rk);
+  const earth = ball(150, bas(0x2f7fe0, { fog: false }), 420, 560, -1250, 28, 20);
+  for (const [x, y, zz, sc] of [[-40, 50, 132, 60], [50, -20, 138, 46], [-70, -60, 118, 38], [80, 70, 102, 34], [10, 100, 108, 30]]) { const land = ball(1, bas(0x3fae5a, { fog: false }), x, y, zz, 10, 8); land.scale.set(sc, sc * 0.7, 10); earth.add(land); }
+  const eh = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7fb8ff, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, opacity: 0.5 })); eh.scale.set(760, 760, 1); eh.position.copy(earth.position);
+  mg.add(earth, eh, cyl(0.08, 0.08, 7, lam(0xd7dde3), c0.x - 9, 3.5, c0.z + 9, 6), box(3, 1.8, 0.06, bas(0x5dff8f), c0.x - 7.45, 6, c0.z + 9));
+  mg.visible = false; scene.add(mg); world.moonG = mg;
+}
+// Two parks: the haunted fairground, and the same plot moved to the Moon (gravity is set in core.js PARKS).
+function setPark(name) {
+  if (world.park === name) return;
+  world.park = name; const moon = name === 'moon', u = world.sky.material.uniforms;
+  for (const o of world.haunt) o.visible = !moon;
+  world.moonG.visible = moon;
+  u.top.value.setHex(moon ? 0x000000 : 0x060316); u.mid.value.setHex(moon ? 0x02020a : 0x2c1362); u.bot.value.setHex(moon ? 0x14142a : 0x2c8a63);
+  scene.fog.color.setHex(moon ? 0x06060f : 0x1a1040); scene.fog.density = moon ? 0.0011 : 0.0034;
+  world.ground.material.color.setHex(moon ? 0x6f6f84 : 0x14251c); world.plot.material.color.setHex(moon ? 0x5c5c72 : 0x1c3528);
+  world.hemi.color.setHex(moon ? 0xdfe6ff : 0x9c94ff); world.hemi.groundColor.setHex(moon ? 0x30303c : 0x1c3324);
 }
 
 function makeGhost() {
@@ -382,7 +407,7 @@ function poseRiders(dt, up, t, flail) {
 // ---------- the track you can see ----------
 const trackG = new THREE.Group(); scene.add(trackG);
 const railMat = lam(0x44ff8c, { emissive: 0x1c9e4e, side: THREE.DoubleSide }), spineMat = lam(0x3a2a70, { side: THREE.DoubleSide }), tieMat = lam(0xffffff), postMat = lam(0x30245c);
-const TIE_COL = { lift: 0xffd23e, boost: 0xff5a2a, tun: 0x9a6bff, loop: 0x4fd6ff, sta: 0xb7a6e6 };
+const TIE_COL = { lift: 0xffd23e, boost: 0xff5a2a, tun: 0x9a6bff, loop: 0x4fd6ff, sta: 0xb7a6e6, cork: 0xff5d9a, jump: 0xff7a1a };
 let tunnels = [];
 function tubeGeo(path, lat, down, rad, seg = 6) {
   const M = path.M, pos = new Float32Array(M * seg * 3), idx = [], c = V3();
@@ -390,7 +415,7 @@ function tubeGeo(path, lat, down, rad, seg = 6) {
     c.copy(path.P[i]).addScaledVector(path.B[i], lat).addScaledVector(path.N[i], -down);
     for (let j = 0; j < seg; j++) { const a = j / seg * 6.283, k = (i * seg + j) * 3, cx = Math.cos(a) * rad, sy = Math.sin(a) * rad; pos[k] = c.x + path.B[i].x * cx + path.N[i].x * sy; pos[k + 1] = c.y + path.B[i].y * cx + path.N[i].y * sy; pos[k + 2] = c.z + path.B[i].z * cx + path.N[i].z * sy; }
   }
-  for (let i = 0; i < M - 1; i++) for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, a + seg, b, b, a + seg, b + seg); }
+  for (let i = 0; i < M - 1; i++) { if (path.GAP[i] || path.GAP[i + 1]) continue; for (let j = 0; j < seg; j++) { const a = i * seg + j, b = i * seg + (j + 1) % seg; idx.push(a, a + seg, b, b, a + seg, b + seg); } }
   const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
 }
 function clearGroup(g) { for (const ch of [...g.children]) { g.remove(ch); ch.traverse(o => { if (o.geometry) o.geometry.dispose(); if (o.material && o.material.map && o.isSprite) { o.material.map.dispose(); o.material.dispose(); } }); } }
@@ -400,10 +425,11 @@ function rebuildTrack(lay, path) {
   const n = Math.max(1, Math.floor(path.L / 1.1)), ties = new THREE.InstancedMesh(new THREE.BoxGeometry(0.16, 0.08, 1.2), tieMat, n), col = new THREE.Color(), p = V3();
   for (let i = 0; i < n; i++) {
     path.at((i + 0.5) * path.L / n, _o); p.copy(_o.p).addScaledVector(_o.n, -0.14);
-    ties.setMatrixAt(i, _m.makeBasis(_o.t, _o.n, _o.b).setPosition(p)); ties.setColorAt(i, col.setHex(TIE_COL[lay.pieces[_o.pi].type] || 0x6a55a8));
+    _m.makeBasis(_o.t, _o.n, _o.b).setPosition(p); if (path.GAP[_o.i]) _m.makeScale(0, 0, 0);
+    ties.setMatrixAt(i, _m); ties.setColorAt(i, col.setHex(TIE_COL[lay.pieces[_o.pi].type] || 0x6a55a8));
   }
   trackG.add(ties);
-  const sup = lay.points.filter(q => !q.loop && q.p.y > 2.4);
+  const sup = lay.points.filter(q => !q.loop && !q.nosup && q.p.y > 2.4);
   if (sup.length) { const sm = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.15, 0.22, 1, 6), postMat, sup.length); sup.forEach((q, i) => sm.setMatrixAt(i, _m.compose(V3(q.p.x, (q.p.y - 0.4) / 2, q.p.z), _q.identity(), V3(1, q.p.y - 0.4, 1)))); trackG.add(sm); }
   lay.pieces.forEach((pc, i) => {
     const cc = C.cellCenter(pc.x, pc.z, pc.lv), rot = -pc.h * Math.PI / 2;
@@ -414,6 +440,13 @@ function rebuildTrack(lay, path) {
       for (let k = 0; k < 4; k++) for (const s of [-1, 1]) g.add(ball(0.07, bas(k % 2 ? 0xffe14d : 0xff5d6c), -2.4 + k * 1.6 + s * 0.12, 1.9 + (k % 2) * 0.4, k % 2 ? 1.28 : -1.28, 6, 5));
       const ghost = makeGhost(); ghost.scale.setScalar(1.5); ghost.rotation.y = Math.PI; ghost.visible = false; g.add(ghost);
       g.position.copy(cc); g.rotation.y = rot; trackG.add(g); tunnels[i] = { ghost, t: -1 };
+    } else if (pc.type === 'jump') {
+      const g = new THREE.Group(), fire = bas(0xff7a1a), hot = bas(0xffd23e);
+      const ring = mesh(new THREE.TorusGeometry(2.3, 0.22, 6, 24), fire, U / 2, 1.9, 0); ring.rotation.y = Math.PI / 2; g.add(ring);
+      for (let k = 0; k < 9; k++) { const a = k / 9 * 6.283, fl = cone(0.3, 0.9, k % 2 ? fire : hot, U / 2, 1.9 + Math.sin(a) * 2.5, Math.cos(a) * 2.5, 5); fl.rotation.x = -a + Math.PI / 2; g.add(fl); }
+      for (let k = 0; k < 7; k++) g.add(cone(0.5 + (k % 3) * 0.2, 1.6 + (k % 2), k % 2 ? fire : hot, U / 2 - 3 + k, -cc.y + 0.8 + (k % 2) * 0.5, (k % 3 - 1) * 0.9, 5));
+      const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff8a2a, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 })); gl.scale.set(11, 11, 1); gl.position.set(U / 2, 1.6, 0); g.add(gl);
+      g.position.copy(cc); g.rotation.y = rot; trackG.add(g);
     } else if (pc.type === 'boost') {
       for (let k = 0; k < 3; k++) { const a = cone(0.55, 1, bas(0xff7a1a, { transparent: true, opacity: 0.85 }), -2 + k * 2, 2.6, 0, 4); a.rotation.z = -Math.PI / 2; const g = new THREE.Group(); g.add(a); g.position.copy(cc); g.rotation.y = rot; trackG.add(g); }
     }
@@ -442,11 +475,11 @@ function clearLane(L) {
     if (!im.userData.keep) { im.userData.keep = []; for (let i = 0; i < im.count; i++) { const m = new THREE.Matrix4(); im.getMatrixAt(i, m); im.userData.keep.push(m); } }
     im.userData.keep.forEach((m, i) => { m.decompose(p, q, sc); im.setMatrixAt(i, inLane(p) ? zero : m); }); im.instanceMatrix.needsUpdate = true;
   }
-  for (const t of world.trees) t.visible = !inLane(t.position);
+  for (const t of world.trees) t.visible = world.park !== 'moon' && !inLane(t.position);
 }
 function restoreLane() {
   for (const im of world.inst) if (im.userData.keep) { im.userData.keep.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; }
-  for (const t of world.trees) t.visible = true;
+  for (const t of world.trees) t.visible = world.park !== 'moon';
 }
 
 // ---------- fireworks ----------
@@ -511,7 +544,7 @@ function addPlayer() {
 
 function showMenu() {
   if (!me) return showWho();
-  B = null; stopRide(); applyCrew(); startDemo();
+  B = null; stopRide(); applyCrew(); setPark('haunt'); startDemo();
   $('#menuWho').textContent = '👤 ' + me.name; $('#menuStars').innerHTML = '<b style="color:var(--gold)">★</b> ' + totalStars() + ' / ' + C.JOBS.length * 3;
   const grid = $('#jobGrid'); grid.innerHTML = '';
   C.JOBS.forEach((j, i) => {
@@ -521,7 +554,7 @@ function showMenu() {
     grid.append(d);
   });
   const b = save.best;
-  $('#records').innerHTML = `<div class="t" style="font-size:1.4rem;font-weight:700">🏆 My records</div>Fastest: <b>${b.mph} mph</b><br>Highest: <b>${b.ft} ft</b><br>Most screams: <b>${b.screams}</b><br>Longest flop: <b>${b.flop} ft</b>`;
+  $('#records').innerHTML = `<div class="t" style="font-size:1.4rem;font-weight:700">🏆 My records</div>Fastest: <b>${b.mph} mph</b><br>Highest: <b>${b.ft} ft</b><br>Most screams: <b>${b.screams}</b><br>Longest flop: <b>${b.flop} ft</b>${b.moon ? ` · on the Moon: <b>${b.moon} ft</b>` : ''}`;
   $('#freeNote').textContent = slots().length > 1 ? slots().length + ' coasters saved. Build anything.' : 'Every piece. No budget. Build anything.';
   const un = C.RIDERS.filter(r => totalStars() >= r.stars).length; $('#crewNote').textContent = `${un} of ${C.RIDERS.length} riders unlocked`;
   show('menu');
@@ -544,6 +577,7 @@ function showCrew() {
 
 // ---------- building ----------
 let B = null;
+const parkNow = () => B ? (B.job ? B.job.park || 'haunt' : slots()[save.slot].park || 'haunt') : 'haunt';
 // Free Build keeps up to eight coasters. Older saves had one, in save.free.
 const MAX_SLOTS = 8;
 function slots() {
@@ -551,11 +585,22 @@ function slots() {
   save.slot = clamp(save.slot | 0, 0, save.tracks.length - 1);
   return save.tracks;
 }
-function pickSlot(i) { save.slot = i; AU.click(); setSeq(slots()[save.slot].seq); }
+function pickSlot(i) { save.slot = i; AU.click(); setSeq(slots()[save.slot].seq); setPark(parkNow()); }
+function pickPark(name) { slots()[save.slot].park = name; AU.click(); persist(); setPark(name); refreshBuild(); toast(name === 'moon' ? 'Welcome to the Moon. Everything falls slowly here!' : 'Back at the haunted fairground.'); }
 function newSlot() {
   const t = slots();
   if (t.length >= MAX_SLOTS) { AU.buzz(); toast('That’s all ' + MAX_SLOTS + ' coaster spots. Delete one to make room.'); return; }
   t.push({ seq: [] }); pickSlot(t.length - 1); toast('New coaster! Your other ones are saved.');
+}
+function showCode() {
+  AU.click(); $('#codeOut').textContent = B.seq.length ? C.encodeTrack(B.seq, parkNow()) : '(build something first)'; $('#codeIn').value = ''; $('#codeMsg').textContent = ''; $('#code').classList.add('on');
+}
+function loadCode() {
+  const got = C.decodeTrack($('#codeIn').value), t = slots();
+  if (!got) { AU.buzz(); $('#codeMsg').textContent = 'That code doesn’t look right. Check the letters.'; return; }
+  if (B.seq.length && t.length >= MAX_SLOTS) { AU.buzz(); $('#codeMsg').textContent = 'All ' + MAX_SLOTS + ' coaster spots are full. Delete one to make room.'; return; }
+  if (B.seq.length) { t.push({ seq: [] }); save.slot = t.length - 1; }   // keep what he was building
+  t[save.slot].park = got.park; $('#code').classList.remove('on'); AU.joined(); setSeq(got.seq); setPark(got.park); toast(got.dropped ? 'Loaded, but some pieces didn’t fit. Check the code.' : 'Coaster loaded!');
 }
 let delSure = 0;
 function delSlot() {
@@ -576,6 +621,7 @@ function openBuild(job) {
   });
   setSeq(job ? save.drafts[job.id] || [] : slots()[save.slot].seq, true);
   orb.yaw = 0.45; orb.pitch = 0.72; orb.dist = 78; orb.target.copy(orb.want);
+  setPark(parkNow());
   show('build');
 }
 function setSeq(seq, quiet) {
@@ -599,11 +645,12 @@ function refreshBuild() {
     card.innerHTML = `<h3 style="font-size:1.5rem;color:var(--g)">Free Build</h3><div class="say">Every piece is open. Leave the track unfinished to launch your riders off the end.</div>
       <div class="slots">${t.map((x, i) => `<button data-slot="${i}" class="${i === save.slot ? 'go' : ''}" title="${x.seq.length} pieces">🎢 ${i + 1}</button>`).join('')}${t.length < MAX_SLOTS ? '<button id="slotNew">＋ New</button>' : ''}</div>
       <div class="sub" style="font-size:.95rem;margin-top:.4rem">Coaster ${save.slot + 1} of ${t.length}. Every coaster saves by itself.</div>
-      <div style="margin-top:.5rem"><button id="slotDel" class="warn" style="font-size:.95rem;padding:.4rem .8rem">✖ Delete this coaster</button></div>
+      <div class="slots"><button id="parkHaunt" class="${parkNow() === 'moon' ? '' : 'go'}">👻 Fairground</button><button id="parkMoon" class="${parkNow() === 'moon' ? 'go' : ''}">🌙 Moon</button></div>
+      <div class="slots"><button id="codeBtn" style="font-size:.95rem">🔗 Share code</button><button id="slotDel" class="warn" style="font-size:.95rem">✖ Delete this coaster</button></div>
       <div class="tip">💀 Boss Bones: Speed comes from height. A hill with no chain has to be lower than the drop before it.</div>`;
     for (const b of card.querySelectorAll('[data-slot]')) b.onclick = () => pickSlot(+b.dataset.slot);
     if ($('#slotNew')) $('#slotNew').onclick = newSlot;
-    $('#slotDel').onclick = delSlot;
+    $('#slotDel').onclick = delSlot; $('#parkHaunt').onclick = () => pickPark('haunt'); $('#parkMoon').onclick = () => pickPark('moon'); $('#codeBtn').onclick = showCode;
   }
   const max = job ? job.req.maxCost : 0, over = max && lay.cost > max;
   $('#money').className = over ? 'over' : ''; $('#money').innerHTML = `$${lay.cost}` + (max ? ` <small>of $${max}</small>` : ' <small>spent</small>');
@@ -637,16 +684,36 @@ function pressRide() {
 
 // ---------- riding ----------
 let ride = null, demo = null, lastView = 'seat';
+// The on-ride photo: one frame from a camera in front of the train, looking back at the riders, taken at the scariest moment.
+const photoCam = new THREE.PerspectiveCamera(42, 16 / 10, 0.1, 2600), photoCv = document.createElement('canvas'); photoCv.width = 640; photoCv.height = 400;
+function takePhoto(r) {
+  const st = r.st; if (st.phase === 'fly') return;
+  for (const rd of train.riders) rd.visible = true;
+  r.path.at(st.s, _o); photoCam.position.copy(_o.p).addScaledVector(_o.t, 2.7).addScaledVector(_o.n, 1.75).addScaledVector(_o.b, 0.7); photoCam.up.copy(_o.n);
+  r.path.at(st.s - GAP * 0.55, _o); photoCam.lookAt(_cl.copy(_o.p).addScaledVector(_o.n, 1.05));
+  photoCam.aspect = canvas.width / canvas.height; photoCam.updateProjectionMatrix();
+  renderer.render(scene, photoCam);
+  const g = photoCv.getContext('2d'), cw = canvas.width, ch = canvas.height, w = Math.min(cw, ch * 1.6), h = w / 1.6;
+  try { g.drawImage(canvas, (cw - w) / 2, (ch - h) / 2, w, h, 0, 0, 640, 400); r.photo = photoCv.toDataURL('image/jpeg', 0.85); } catch { r.photo = null; }
+}
 const VIEWS = ['seat', 'chase', 'far'];
 const flyG = new THREE.Group(); scene.add(flyG);
 function startRide(guess) {
   $('#guess').classList.remove('on'); $('#result').classList.remove('on');
   clearGroup(flyG); restoreLane(); seatRiders();
-  ride = { st: C.createRide(B.path), path: B.path, lay: B.lay, job: B.job, guess, view: lastView, speed: TEST ? 6 : 1, acc: 0, preI: 0, armsT: 0, endT: 0, shown: false, chain: 0, cam: V3(), look: V3(), first: true };
+  ride = { st: C.createRide(B.path, C.PARKS[parkNow()]), park: parkNow(), path: B.path, lay: B.lay, job: B.job, guess, photoS: photoSpot(B.path), photo: null, view: lastView, speed: TEST ? 6 : 1, acc: 0, preI: 0, armsT: 0, endT: 0, shown: false, chain: 0, cam: V3(), look: V3(), first: true };
   $('#fastBtn').classList.remove('go'); $('#gScr').textContent = '–';
   $('#pop').classList.remove('on'); $('#pop').textContent = '';
   cursor.visible = goal.visible = false;
   show('ride'); AU.horn();
+}
+// where to take the photo: a little way into the biggest drop, else the first loop, twister or jump
+function photoSpot(path) {
+  let best = null;
+  for (const e of path.events) if (e.type === 'drop' && e.ft >= 20 && (!best || e.ft > best.ft)) best = e;
+  if (best) return best.s0 + (best.s - best.s0) * 0.45;
+  const e = path.events.find(e => e.type === 'loop' || e.type === 'cork' || e.type === 'jump' || e.type === 'tun');
+  return e ? e.s0 + 5 : -1;
 }
 function stopRide() { if (ride) { ride = null; AU.ride(0, false); seatRiders(); clearGroup(flyG); restoreLane(); camera.fov = 60; camera.updateProjectionMatrix(); } }
 function rideFx(fx, r) {
@@ -655,16 +722,19 @@ function rideFx(fx, r) {
     if (e === 'air') { pop('Tummy flip! 😱'); AU.tone(500, 0.5, 'sine', 0.12, 1100); r.armsT = 1.2; }
     else if (e === 'stall') AU.uhoh();
     else if (e === 'launch') {
-      AU.scream(2.2, 1.1); AU.whoosh(); pop('FLOP!!!'); r.armsT = 99;
+      AU.scream(2.2, 1.1); AU.whoosh(); pop(st.fell ? 'INTO THE PIT!' : 'FLOP!!!'); r.armsT = 99;
       for (const rd of train.riders) { scene.attach(rd); rd.userData.spin = V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(5 + Math.random() * 6); }
       const L = st.launch, dir = V3(L.t.x, 0, L.t.z).normalize(), side = V3(-dir.z, 0, dir.x);
       clearLane(L);
-      for (let ft = 25; ft <= 300; ft += 25) { const p = V3(L.p.x, 0, L.p.z).addScaledVector(dir, ft / C.M2FT); const line = box(0.25, 0.06, 7, bas(ft % 100 ? 0xffffff : 0xffd23e, { transparent: true, opacity: 0.7 }), p.x, 0.1, p.z); line.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2; flyG.add(line); if (ft % 50 === 0) { const lb = label(ft + ' ft', { size: 2.2 }); lb.position.copy(p).addScaledVector(side, 5).setY(2); flyG.add(lb); } }
+      const far = r.park === 'moon' ? 1600 : 300, each = r.park === 'moon' ? 100 : 25;
+      for (let ft = each; ft <= far; ft += each) { const p = V3(L.p.x, 0, L.p.z).addScaledVector(dir, ft / C.M2FT); const line = box(0.25, 0.06, 7, bas(ft % 100 ? 0xffffff : 0xffd23e, { transparent: true, opacity: 0.7 }), p.x, 0.1, p.z); line.rotation.y = Math.atan2(dir.x, dir.z) + Math.PI / 2; flyG.add(line); if (ft % (each * 2) === 0) { const lb = label(ft + ' ft', { size: r.park === 'moon' ? 5 : 2.2 }); lb.position.copy(p).addScaledVector(side, 5).setY(2); flyG.add(lb); } }
     }
     else if (e.type === 'bounce') { if (e.b.kind === 'rider') AU.boing(); else AU.thud(); }
     else if (e.type === 'land') { AU.thud(); const lb = label(Math.round(e.b.d) + ' ft', { size: 1.6, color: '#ffd23e', edge: '#ffd23e' }); lb.position.copy(e.b.p).setY(2.6); flyG.add(lb); }
     else if (e.type === 'drop' && e.ft >= 20) pop(e.ft + ' ft drop! ' + '😱'.repeat(e.ft >= 60 ? 3 : e.ft >= 40 ? 2 : 1));
     else if (e.type === 'loop') pop('LOOP! 😱😱');
+    else if (e.type === 'cork') pop('TWISTER! 😱😱');
+    else if (e.type === 'jump') { pop('FIRE JUMP! 😱😱'); AU.thud(); }
     else if (e.type === 'boost') pop('ROCKET! 😱');
   }
 }
@@ -680,6 +750,8 @@ function stepRideLive(r, dt, live) {
       if (e.type === 'drop' && e.ft >= 20) { if (live) AU.scream(0.9 + e.ft / 60, 0.9 + Math.random() * 0.3); r.armsT = Math.max(r.armsT, (e.s - e.s0) / Math.max(st.v, 6) + 0.6); }
       if (e.type === 'loop') { r.armsT = Math.max(r.armsT, 2); if (live) AU.scream(1.4, 1.2); }
       if (e.type === 'boost' && live) AU.whoosh();
+      if (e.type === 'cork') { r.armsT = Math.max(r.armsT, 1.6); if (live) AU.scream(1.5, 1.3); }
+      if (e.type === 'jump') { r.armsT = Math.max(r.armsT, 1.4); if (live) { AU.whoosh(); AU.scream(1.2, 1.1); } }
       if (e.type === 'tun') { const t = tunnels[e.pi]; if (t) t.t = 0; if (live) { AU.boo(); pop('BOO! 😱'); } r.armsT = Math.max(r.armsT, 1); }
     }
     if (st.onLift && st.v > 0.5) { r.chain += C.DT * st.v; if (r.chain > 0.9) { r.chain = 0; if (live) AU.clack(); } }
@@ -731,7 +803,9 @@ function rideCamera(r, dt, view) {
 function updateRide(dt, t) {
   const r = ride, st = r.st;
   if (!st.done) stepRideLive(r, dt, true);
-  placeRide(r, dt, t); rideCamera(r, dt, st.done && st.phase !== 'fly' && r.endT > 0.5 ? 'chase' : r.view);
+  if (r.hands > 0) { r.hands -= dt; r.armsT = Math.max(r.armsT, 0.2); }
+  placeRide(r, dt, t);
+  if (!r.photo && r.photoS > 0 && st.s >= r.photoS && !st.back && !st.done) takePhoto(r); rideCamera(r, dt, st.done && st.phase !== 'fly' && r.endT > 0.5 ? 'chase' : r.view);
   AU.ride(st.v, !st.done && st.phase !== 'fly');
   $('#gMph').textContent = Math.round(Math.abs(st.v) * MPH); r.path.at(st.s, _o); $('#gFt').textContent = Math.max(0, Math.round(_o.ft)); $('#gTime').textContent = Math.round(st.t);
   const sc = C.screamsFor(st).total; $('#gScr').textContent = sc ? '😱'.repeat(Math.min(sc, 5)) + (sc > 5 ? '+' + (sc - 5) : '') : '–';
@@ -748,6 +822,7 @@ function bossSays(res, job, pass) {
   }
   if (job && !pass) {
     const bad = C.checkRules(job.req, ride.lay, res).filter(r => r.ok !== true)[0];
+    if (res.fell) return `The train hit the Fire Jump too slowly and went in the pit. It needs <b>22 mph</b> or more. Put a taller drop, or a Rocket, right before it.`;
     if (res.outcome === 'fly' && job.req.home) return 'The riders went flying because the track never came back to the station. Bring the end of the track to the gold ring.';
     if (bad && /mph or more/.test(bad.label)) return `Top speed was <b>${res.topMph} mph</b>. Speed comes from height: 20 ft is about 26 mph, 40 ft about 35, 60 ft about 42, 80 ft about 47.`;
     if (bad && /Top speed from/.test(bad.label)) return res.topMph > job.req.maxMph ? `<b>${res.topMph} mph</b> is too fast for this rider. A shorter drop makes a slower train.` : `<b>${res.topMph} mph</b> is too slow. A taller drop makes a faster train.`;
@@ -758,6 +833,8 @@ function bossSays(res, job, pass) {
     if (bad && /hills/.test(bad.label)) return 'A hill is going up and then dropping 10 ft or more. This rider wants two of them.';
     if (bad) return 'So close. Check the list and fix the one with the ✖.';
   }
+  if (res.fell) return `Too slow for the Fire Jump! The train needs <b>22 mph</b> to clear it and was only going <b>${Math.round(ride.st.launch.v * MPH)} mph</b>.`;
+  if (res.outcome === 'fly' && ride.park === 'moon') return `The riders flew <b>${res.flopFt} ft</b>. On the Moon a drop makes less speed, but everything stays in the air six times longer. For a giant flop use a 🚀 Rocket: its speed doesn’t care about gravity.`;
   if (res.outcome === 'fly') return `The riders flew <b>${res.flopFt} ft</b> from the end of the track. They were going <b>${Math.round(ride.st.launch.v * MPH)} mph</b> when they left it.`;
   return pass ? 'Now THAT is a ride. Pay the builder!' : `Top speed <b>${res.topMph} mph</b> from a track <b>${res.maxFt} ft</b> tall. Want it faster? Build it taller.`;
 }
@@ -773,7 +850,7 @@ function showResult() {
   } else { title = res.outcome === 'home' ? 'What a ride!' : res.outcome === 'fly' ? 'FLOP! ' + res.flopFt + ' ft' : 'Stuck!'; cls = res.outcome === 'stuck' ? 'lose' : 'win'; }
   const b = save.best, rec = [];
   if (res.topMph > b.mph) { b.mph = res.topMph; rec.push('fastest'); } if (res.maxFt > b.ft) { b.ft = res.maxFt; rec.push('highest'); }
-  if (res.screams > b.screams) { b.screams = res.screams; rec.push('most screams'); } if (res.flopFt > b.flop) { b.flop = res.flopFt; rec.push('longest flop'); }
+  if (res.screams > b.screams) { b.screams = res.screams; rec.push('most screams'); } if (r.park === 'moon') { if (res.flopFt > (b.moon || 0)) { b.moon = res.flopFt; rec.push('longest Moon flop'); } } else if (res.flopFt > b.flop) { b.flop = res.flopFt; rec.push('longest flop'); }
   persist();
   const after = totalStars(), newR = C.RIDERS.filter(x => after >= x.stars && !wasR.includes(x.id)), newP = C.PAINTS.filter(x => after >= x.stars && !wasP.includes(x.id));
   const next = job ? C.JOBS[C.JOBS.indexOf(job) + 1] : null;
@@ -786,7 +863,7 @@ function showResult() {
       ${res.outcome === 'fly' ? `<tr><td>Flop distance</td><td>${res.flopFt} ft</td></tr>` : ''}
       <tr><td>Screams</td><td>${res.screams ? '😱'.repeat(Math.min(res.screams, 10)) : 'none'}</td></tr>
       ${res.parts.map(p => `<tr><td class="sub" style="padding-left:1rem;font-size:1rem">${esc(p.label)}</td><td style="font-size:1rem">+${p.n}</td></tr>`).join('')}
-    </table><div>${job ? `<ul class="rules" style="margin:0">${rulesHtml(rules)}</ul>` : `<div class="sub" style="font-size:1.1rem;line-height:1.6">Records<br>Fastest: ${b.mph} mph<br>Highest: ${b.ft} ft<br>Most screams: ${b.screams}<br>Longest flop: ${b.flop} ft</div>`}</div></div>
+    </table><div>${job ? `<ul class="rules" style="margin:0">${rulesHtml(rules)}</ul>` : `<div class="sub" style="font-size:1.1rem;line-height:1.6">Records<br>Fastest: ${b.mph} mph<br>Highest: ${b.ft} ft<br>Most screams: ${b.screams}<br>Longest flop: ${b.flop} ft</div>`}${r.photo ? `<div class="photo"><img src="${r.photo}" alt=""><span>📸 Ride photo</span></div>` : ''}</div></div>
     <div class="boss">💀 <b>Boss Bones:</b> ${bossSays(res, job, pass)}${guessNote}</div>` +
     (rec.length ? `<div class="unlock">🏆 New record: ${rec.join(', ')}!</div>` : '') +
     (newR.length || newP.length ? `<div class="unlock">🔓 Unlocked: ${[...newR.map(x => x.name), ...newP.map(x => x.name + ' paint')].join(', ')}!</div>` : '') +
@@ -852,16 +929,22 @@ $('#guessBack').onclick = () => { AU.click(); $('#guess').classList.remove('on')
 $('#viewBtn').onclick = () => { if (ride) { ride.view = VIEWS[(VIEWS.indexOf(ride.view) + 1) % VIEWS.length]; ride.first = true; lastView = ride.view; AU.click(); } };
 $('#fastBtn').onclick = () => { if (ride) { ride.speed = ride.speed === 1 ? 3 : 1; $('#fastBtn').classList.toggle('go', ride.speed !== 1); AU.click(); } };
 $('#stopBtn').onclick = () => { AU.click(); backToBuild(); };
+const handsUp = () => { if (ride && !ride.st.done) { ride.hands = 1.5; AU.scream(0.8, 1.25 + Math.random() * 0.2); } };
+for (const b of document.querySelectorAll('#rideBtns button')) b.addEventListener('click', () => b.blur());   // so Space is always hands up, never the last button
+$('#handsBtn').onclick = handsUp; $('#hornBtn').onclick = () => AU.horn();
+$('#codeLoad').onclick = loadCode; $('#codeClose').onclick = () => { AU.click(); $('#code').classList.remove('on'); };
+$('#codeIn').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') loadCode(); });
 addEventListener('keydown', e => {
   if (e.target.tagName === 'INPUT' || e.ctrlKey || e.metaKey || e.altKey) return;
-  if (screen === 'build' && !$('#guess').classList.contains('on')) {
+  if (screen === 'build' && !$('#guess').classList.contains('on') && !$('#code').classList.contains('on')) {
     const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
     const t = C.ORDER.find(t => C.PIECES[t].key === k);
     if (t) { addPiece(t); e.preventDefault(); }
     else if (k === 'Backspace' || k === 'z') { undo(); e.preventDefault(); }
     else if (k === 'Enter') { pressRide(); e.preventDefault(); }
   } else if (screen === 'ride' && !$('#result').classList.contains('on')) {
-    if (e.key === 'v') $('#viewBtn').click(); else if (e.key === 'f') $('#fastBtn').click(); else if (e.key === 'Escape') $('#stopBtn').click();
+    if (e.repeat) { if (e.key === ' ') e.preventDefault(); return; }
+    if (e.key === ' ') { handsUp(); e.preventDefault(); } else if (e.key === 'h') AU.horn(); else if (e.key === 'v') $('#viewBtn').click(); else if (e.key === 'f') $('#fastBtn').click(); else if (e.key === 'Escape') $('#stopBtn').click();
   }
 });
 
