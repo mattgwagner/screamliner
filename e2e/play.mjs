@@ -46,7 +46,7 @@ async function run(w, h, tag, full) {
       if (id === "moon") for (const k of ["c", "c", "ArrowLeft", "ArrowLeft", "d", "d", "d", "d", "ArrowLeft", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(k);
       else await page.evaluate(s => window.__sl.setSeq(s), SOLVE[id]);
       await page.waitForTimeout(300); await shot("10-build-" + id);
-      r = await rideOut(true, ["loop", "boo", "finale", "flop", "twist", "leap", "moonshot", "gobble", "gauntlet"].includes(id) ? "11-ride-" + id : null);
+      r = await rideOut(true, ["loop", "boo", "finale", "flop", "twist", "leap", "moonshot", "gobble", "gauntlet", "deep"].includes(id) ? "11-ride-" + id : null);
       say(r.title === "JOB DONE!" && r.stars >= 2, `${tag} ${id}: ${r.title} ${r.stars} stars, ${r.res.topMph} mph ${r.res.maxFt} ft ${r.res.time}s`);
       if (["flop", "finale", "moonshot", "twist", "gauntlet"].includes(id)) await shot("12-result-" + id);
       if (id === "finale") say(await page.locator("#result .photo img").count() === 1, `${tag} a ride with a big drop gets a ride photo`);
@@ -80,6 +80,17 @@ async function run(w, h, tag, full) {
     await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c4-gobbled");
     say(/GOBBLED/.test(await page.textContent("#result h2")) && /Rocket/.test(await page.textContent("#result .boss")), `${tag} a slow start gets gobbled and Boss Bones says why`);
     await page.click("#resFix"); await page.click("#gobBtn"); await page.evaluate(() => window.__sl.setSeq("lift lift st dn2 dn2 up"));
+    // decorations: pick one, click the ground, it is saved with the coaster; clicking it again takes it away
+    await page.click('[data-prop="pumpkin"]'); await page.mouse.click(1250, 420);
+    say(await page.evaluate(() => (window.__sl.save.tracks[window.__sl.save.slot].props || []).length === 1), `${tag} a click on the ground puts a decoration down`);
+    await page.mouse.click(1250, 420);
+    say(await page.evaluate(() => window.__sl.save.tracks[window.__sl.save.slot].props.length === 0), `${tag} a second click takes it away`);
+    await page.click('[data-prop="balloons"]'); for (const [x, y] of [[1250, 420], [1350, 520], [1150, 600], [1450, 380]]) await page.mouse.click(x, y);
+    await page.click("#parkSea"); await page.waitForTimeout(500); await shot("16c5-sea-build"); await inside("free build under the sea");
+    await page.click("#rideBtn"); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c6-sea-flop");
+    const seaFt = await page.evaluate(() => window.__sl.ride.result.flopFt);
+    say(seaFt < 100, `${tag} water stops a flop short (${seaFt} ft)`);
+    await page.click("#resFix");
     await page.click("#parkMoon"); await page.waitForTimeout(400); await shot("16d-moon-build");
     await page.click("#rideBtn"); await page.keyboard.press(" "); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16e-moon-flop");
     const moonFt = await page.evaluate(() => window.__sl.ride.result.flopFt);
@@ -88,6 +99,7 @@ async function run(w, h, tag, full) {
     await page.click("#buildBack");
     say(await page.locator("#jobGrid .card.locked").count() === 0, `${tag} every job is open after finishing them`);
     await shot("17-menu-done");
+    say(await page.locator("#badges .bdg.on").count() >= 8, `${tag} badges earned along the way show in the office (${await page.locator("#badges .bdg.on").count()})`);
     await page.reload(); await page.waitForFunction(() => window.__sl && window.__sl.screen === "title"); await page.click("#playBtn");
     say(await page.evaluate(n => window.__sl.save && Object.keys(window.__sl.save.stars).length === n && window.__sl.save.tracks.length === 2 && window.__sl.save.tracks[1].seq.length === 3, Object.keys(SOLVE).length), `${tag} a reload keeps the stars and both free coasters`);
     await page.click("#menuBack"); await page.click("#whoBtn"); await page.click("#whoList .warn"); await page.click("#whoList .warn");

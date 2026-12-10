@@ -56,6 +56,14 @@
   .stars b { color: var(--gold); text-shadow: 0 0 .6rem #ffd23e88; }
   #sMenu .low { display: grid; grid-template-columns: 1.3fr 1fr 1.3fr; gap: 1rem; }
   #sMenu .low .card { font-size: 1.2rem; padding: 1.2rem; }
+  #badges { display: grid; grid-template-columns: repeat(16, 1fr); gap: .5rem; margin-top: 1rem; }
+  .bdg { background: #1b1146cc; border: .12rem solid #ffffff1c; border-radius: .9rem; padding: .5rem .2rem; text-align: center; opacity: .55; }
+  .bdg.on { opacity: 1; border-color: var(--gold); }
+  .bdg i { display: block; font-style: normal; font-size: 2rem; line-height: 1.2; }
+  .bdg b { display: block; font-size: .8rem; }
+  .bdg small { display: block; font-size: .68rem; color: #c9b8ff; line-height: 1.15; }
+  .bdg.on small { display: none; }
+  .slots.props button { padding: .3rem .45rem; font-size: 1.25rem; }
   #sMenu .low .card .em { font-size: 3.2rem; }
   #sMenu .low #records { text-align: left; font-weight: 400; line-height: 1.6; cursor: default; padding-left: 2rem; }
   #records b { color: var(--g); }
@@ -165,6 +173,7 @@
       <div class="card" id="crewCard"><div class="em">🚃</div><div class="t" style="font-size:1.5rem">My Train</div><div class="who" id="crewNote"></div></div>
       <div class="card" id="records"></div>
     </div>
+    <div id="badges"></div>
   </div></div>
 
   <div id="sCrew" class="scr dim"><div class="panel center">

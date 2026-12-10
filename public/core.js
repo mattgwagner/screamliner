@@ -28,7 +28,8 @@ export const PIECES = {
   jump: { name: 'Fire Jump', cost: 70, icon: '🔥', key: 'j', keyName: 'J', note: 'needs 22 mph' },
 };
 export const JUMP_V = 22 / MPH;   // the train needs 22 mph to clear a Fire Jump
-export const PARKS = { haunt: { g: G, drag: 0.001 }, moon: { g: 1.62, drag: 0 } };
+// g is how hard things fall, drag is how hard the air or water pushes back on the train, water slows flying riders the same way
+export const PARKS = { haunt: { g: G, drag: 0.001 }, moon: { g: 1.62, drag: 0 }, sea: { g: 4, drag: 0.012, water: 1.2 } };
 export const ORDER = ['st', 'l', 'r', 'lift', 'up', 'dn', 'dn2', 'loop', 'tun', 'boost', 'cork', 'jump'];
 
 export function cellCenter(x, z, lv) { return new THREE.Vector3((x - GX / 2 + 0.5) * U, BASE + lv * H, (z - GZ / 2 + 0.5) * U); }
@@ -209,7 +210,7 @@ export const GOBBLER = { head: 6, mph: 20 };   // Free Build's Gobbler: a 6 seco
 export function createRide(path, park = PARKS.haunt, chase = null) {
   return {
     chase: chase ? { s: -8, head: chase.head, v: chase.mph / MPH, mph: chase.mph, gap: Infinity } : null,
-    g: park.g, drag: park.drag, roll: 0.22 * park.g / G, jumpI: 0, fell: false,
+    g: park.g, drag: park.drag, water: park.water || 0, roll: 0.22 * park.g / G, jumpI: 0, fell: false,
     path, lay: path.lay, s: S0, v: 0, t: 0, phase: 'run', left: false, done: false, outcome: null,
     topV: 0, maxFt: 0, evI: 0, got: [], air: 0, airCool: 0, back: false, backT: 0, refFt: 0, stall: null,
     onLift: false, onBoost: false, bodies: null, flyT: 0, flop: 0, launch: null, fx: [],
@@ -294,7 +295,7 @@ function stepFly(st) {
   for (const b of st.bodies) {
     if (b.rest) continue;
     moving++;
-    b.v.y -= st.g * DT;
+    b.v.y -= st.g * DT; if (st.water) b.v.multiplyScalar(1 - st.water * DT);
     b.p.addScaledVector(b.v, DT);
     if (b.p.y < b.r) {
       b.p.y = b.r;
@@ -376,6 +377,8 @@ export const JOBS = [
     req: { home: 1, chase: 1, minFt: 40, maxCost: 700 }, bonus: { minFt: 60 }, tip: 'The Gobbler runs 20 mph and never slows down. A Chain Lift crawls at 8 mph. What is faster than 20?' },
   { id: 'gauntlet', title: 'Gobbler Gauntlet', who: 'bones', chase: { head: 5, mph: 25 }, say: 'It is hungrier tonight: 25 mph. I still want 8 screams. Do not let it catch my train.', pieces: ALL,
     req: { home: 1, chase: 1, minScreams: 8, maxCost: 1000 }, bonus: { minScreams: 10 }, tip: 'Every slow spot lets it catch up. A Rocket up the hill beats a chain, and another Rocket keeps you ahead.' },
+  { id: 'deep', title: 'Deep Sea Loop', who: 'snipper', park: 'sea', say: 'Welcome to MY house, the bottom of the sea. Take me through a loop down here and bring me home.', pieces: ALL,
+    req: { home: 1, minLoops: 1, maxCost: 900 }, bonus: { minScreams: 8 }, tip: 'Water pushes back much harder than air. A 60 ft drop makes 42 mph up top and only 23 mph down here. The loop needs more than that.' },
 ];
 
 // One line per rule. ok is true, false, or null when only a ride can tell.
@@ -415,13 +418,13 @@ export const parseSeq = str => str.trim().split(/\s+/).flatMap(tok => { const m 
 // A coaster as a short code a friend can type: one letter per piece, a number after it for repeats, M in front for the Moon.
 const LET = { st: 'S', l: 'L', r: 'R', lift: 'C', up: 'U', dn: 'D', dn2: 'B', loop: 'O', tun: 'T', boost: 'K', cork: 'W', jump: 'J' };
 export function encodeTrack(seq, park) {
-  let out = park === 'moon' ? 'M-' : '';
+  let out = park === 'moon' ? 'M-' : park === 'sea' ? 'A-' : '';
   for (let i = 0; i < seq.length;) { let n = 1; while (seq[i + n] === seq[i]) n++; out += LET[seq[i]] + (n > 1 ? n : ''); i += n; }
   return out;
 }
 export function decodeTrack(code) {
-  const c = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''), moon = /^M/.test(c), seq = [], back = Object.fromEntries(Object.entries(LET).map(([k, v]) => [v, k]));
-  for (const m of c.slice(moon ? 1 : 0).matchAll(/([A-Z])(\d*)/g)) { if (!back[m[1]]) return null; for (let i = 0; i < Math.min(+m[2] || 1, 60); i++) seq.push(back[m[1]]); }
+  const c = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''), moon = /^M/.test(c), sea = /^A/.test(c), seq = [], back = Object.fromEntries(Object.entries(LET).map(([k, v]) => [v, k]));
+  for (const m of c.slice(moon || sea ? 1 : 0).matchAll(/([A-Z])(\d*)/g)) { if (!back[m[1]]) return null; for (let i = 0; i < Math.min(+m[2] || 1, 60); i++) seq.push(back[m[1]]); }
   const fit = layout(seq).seq;
-  return fit.length ? { seq: fit, park: moon ? 'moon' : 'haunt', dropped: fit.length < seq.length } : null;
+  return fit.length ? { seq: fit, park: moon ? 'moon' : sea ? 'sea' : 'haunt', dropped: fit.length < seq.length } : null;
 }

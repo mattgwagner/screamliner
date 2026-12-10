@@ -281,17 +281,48 @@ function buildWorld() {
   const eh = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0x7fb8ff, blending: THREE.AdditiveBlending, fog: false, depthWrite: false, opacity: 0.5 })); eh.scale.set(760, 760, 1); eh.position.copy(earth.position);
   mg.add(earth, eh, cyl(0.08, 0.08, 7, lam(0xd7dde3), c0.x - 9, 3.5, c0.z + 9, 6), box(3, 1.8, 0.06, bas(0x5dff8f), c0.x - 7.45, 6, c0.z + 9));
   mg.visible = false; scene.add(mg); world.moonG = mg;
+  // the Deep Sea park: sand, seaweed, coral, a wreck, fish, jellyfish, bubbles and one whale
+  const seaGrp = new THREE.Group();
+  const weed = new THREE.InstancedMesh(new THREE.ConeGeometry(0.5, 1, 5), lam(0x1fae62, { emissive: 0x06381c }), 170), coral = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), lam(0xff6f91, { emissive: 0x5a1830 }), 60), srock = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1, 0), lam(0x3f5a66), 40);
+  for (let i = 0; i < 170; i++) { const [x, z] = outside(62, 420), hh = 3 + rnd() * 9; weed.setMatrixAt(i, m4.compose(V3(x, hh / 2, z), q.setFromEuler(new THREE.Euler((rnd() - 0.5) * 0.3, rnd() * 6, (rnd() - 0.5) * 0.3)), V3(0.7 + rnd(), hh, 0.7 + rnd()))); }
+  for (let i = 0; i < 60; i++) { const [x, z] = outside(62, 380), sc = 0.8 + rnd() * 2.4; coral.setMatrixAt(i, m4.compose(V3(x, sc * 0.6, z), q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), V3(sc, sc * 1.3, sc))); coral.setColorAt(i, new THREE.Color([0xff6f91, 0xffa94d, 0xc77dff, 0x4fd6ff][i % 4])); }
+  for (let i = 0; i < 40; i++) { const [x, z] = outside(62, 460), sc = 1 + rnd() * 5; srock.setMatrixAt(i, m4.compose(V3(x, sc * 0.3, z), q.setFromEuler(new THREE.Euler(rnd() * 3, rnd() * 3, rnd() * 3)), V3(sc, sc * 0.6, sc))); }
+  seaGrp.add(weed, coral, srock); world.inst.push(weed, coral, srock);
+  const ship = new THREE.Group(), plank = lam(0x5a3a22);
+  ship.add(box(30, 7, 9, plank, 0, 3.5, 0), box(9, 5, 8, plank, -12, 9, 0), cyl(0.5, 0.6, 22, plank, 2, 16, 0, 6), cyl(0.3, 0.3, 12, plank, 2, 20, 0, 6).rotateZ(Math.PI / 2), box(0.1, 8, 9, lam(0xd8d2b8, { transparent: true, opacity: 0.8, side: THREE.DoubleSide }), 2.5, 15, 0), cone(4.5, 9, plank, 19, 3.5, 0, 4).rotateZ(-Math.PI / 2));
+  ship.position.set(-98, -1, -62); ship.rotation.set(0.12, 0.5, 0.28); seaGrp.add(ship);
+  world.fish = [];
+  for (let i = 0; i < 18; i++) {
+    const f = new THREE.Group(), m = lam([0xffa94d, 0x4fd6ff, 0xffe23e, 0xff6f91][i % 4], { emissive: 0x222222 });
+    f.add(ball(0.9, m, 0, 0, 0, 8, 6), cone(0.6, 1, m, 0, 0, -1.1, 4).rotateX(-Math.PI / 2), ball(0.14, bas(0x0b0620), 0.35, 0.2, 0.6, 5, 4), ball(0.14, bas(0x0b0620), -0.35, 0.2, 0.6, 5, 4));
+    f.children[0].scale.set(0.45, 0.8, 1.3); f.scale.setScalar(0.8 + (i % 5) * 0.35); f.userData = { a: i * 1.3, r: 30 + (i * 37) % 130, h: 6 + (i * 11) % 40, sp: (i % 2 ? 1 : -1) * (0.12 + (i % 4) * 0.05) };
+    seaGrp.add(f); world.fish.push(f);
+  }
+  const whale = new THREE.Group(), wm = lam(0x16405c);
+  whale.add(ball(1, wm, 0, 0, 0, 14, 10), cone(0.5, 1.2, wm, 0, 0.05, -1.25, 6).rotateX(-Math.PI / 2), box(1.3, 0.08, 0.5, wm, 0, 0.05, -1.9), box(0.5, 0.06, 0.3, wm, 0.55, -0.2, 0.3), box(0.5, 0.06, 0.3, wm, -0.55, -0.2, 0.3));
+  whale.children[0].scale.set(0.5, 0.45, 1.3); whale.scale.setScalar(26); whale.userData = { a: 2, r: 250, h: 70, sp: 0.035 }; seaGrp.add(whale); world.fish.push(whale);
+  world.jelly = [];
+  for (let i = 0; i < 7; i++) { const j = makeGhost(); j.traverse(o => { if (o.material && o.material.isMeshLambertMaterial) { o.material.color.setHex(0xff9ae0); o.material.emissive.setHex(0xa23a8c); } }); j.scale.setScalar(3 + (i % 3) * 1.5); j.userData = { x: Math.cos(i * 0.9) * (80 + i * 14), z: Math.sin(i * 0.9) * (70 + i * 12), h: 22 + i * 6, ph: i }; seaGrp.add(j); world.jelly.push(j); }
+  const bp = new Float32Array(260 * 3); for (let i = 0; i < 260; i++) { bp[i * 3] = (rnd() - 0.5) * 260; bp[i * 3 + 1] = rnd() * 70; bp[i * 3 + 2] = (rnd() - 0.5) * 220; }
+  const bubG = new THREE.BufferGeometry(); bubG.setAttribute('position', new THREE.BufferAttribute(bp, 3));
+  world.bubbles = new THREE.Points(bubG, new THREE.PointsMaterial({ map: GLOW, color: 0xc8f4ff, size: 1.6, transparent: true, opacity: 0.6, depthWrite: false })); seaGrp.add(world.bubbles);
+  seaGrp.visible = false; scene.add(seaGrp); world.seaG = seaGrp;
 }
-// Two parks: the haunted fairground, and the same plot moved to the Moon (gravity is set in core.js PARKS).
+// Three parks on the same plot: the haunted fairground, the Moon and the bottom of the sea (the physics for each is PARKS in core.js).
+const LOOK = {
+  haunt: { top: 0x060316, mid: 0x2c1362, bot: 0x2c8a63, fog: 0x1a1040, dens: 0.0034, ground: 0x14251c, plot: 0x1c3528, hemi: 0x9c94ff, hemiG: 0x1c3324 },
+  moon: { top: 0x000000, mid: 0x02020a, bot: 0x14142a, fog: 0x06060f, dens: 0.0011, ground: 0x6f6f84, plot: 0x5c5c72, hemi: 0xdfe6ff, hemiG: 0x30303c },
+  sea: { top: 0x0a6a9a, mid: 0x075780, bot: 0x064a6e, fog: 0x064a6e, dens: 0.0062, ground: 0xb89c62, plot: 0xa48a55, hemi: 0xa8ecff, hemiG: 0x2a6a70 },
+};
 function setPark(name) {
   if (world.park === name) return;
-  world.park = name; const moon = name === 'moon', u = world.sky.material.uniforms;
-  for (const o of world.haunt) o.visible = !moon;
-  world.moonG.visible = moon;
-  u.top.value.setHex(moon ? 0x000000 : 0x060316); u.mid.value.setHex(moon ? 0x02020a : 0x2c1362); u.bot.value.setHex(moon ? 0x14142a : 0x2c8a63);
-  scene.fog.color.setHex(moon ? 0x06060f : 0x1a1040); scene.fog.density = moon ? 0.0011 : 0.0034;
-  world.ground.material.color.setHex(moon ? 0x6f6f84 : 0x14251c); world.plot.material.color.setHex(moon ? 0x5c5c72 : 0x1c3528);
-  world.hemi.color.setHex(moon ? 0xdfe6ff : 0x9c94ff); world.hemi.groundColor.setHex(moon ? 0x30303c : 0x1c3324);
+  world.park = name; const k = LOOK[name], u = world.sky.material.uniforms;
+  for (const o of world.haunt) o.visible = name === 'haunt';
+  world.moonG.visible = name === 'moon'; world.seaG.visible = name === 'sea'; world.stars.visible = name !== 'sea';
+  u.top.value.setHex(k.top); u.mid.value.setHex(k.mid); u.bot.value.setHex(k.bot);
+  scene.fog.color.setHex(k.fog); scene.fog.density = k.dens;
+  world.ground.material.color.setHex(k.ground); world.plot.material.color.setHex(k.plot);
+  world.hemi.color.setHex(k.hemi); world.hemi.groundColor.setHex(k.hemiG);
 }
 
 function makeGhost() {
@@ -485,11 +516,11 @@ function clearLane(L) {
     if (!im.userData.keep) { im.userData.keep = []; for (let i = 0; i < im.count; i++) { const m = new THREE.Matrix4(); im.getMatrixAt(i, m); im.userData.keep.push(m); } }
     im.userData.keep.forEach((m, i) => { m.decompose(p, q, sc); im.setMatrixAt(i, inLane(p) ? zero : m); }); im.instanceMatrix.needsUpdate = true;
   }
-  for (const t of world.trees) t.visible = world.park !== 'moon' && !inLane(t.position);
+  for (const t of world.trees) t.visible = world.park === 'haunt' && !inLane(t.position);
 }
 function restoreLane() {
   for (const im of world.inst) if (im.userData.keep) { im.userData.keep.forEach((m, i) => im.setMatrixAt(i, m)); im.instanceMatrix.needsUpdate = true; }
-  for (const t of world.trees) t.visible = world.park !== 'moon';
+  for (const t of world.trees) t.visible = world.park === 'haunt';
 }
 
 // ---------- fireworks ----------
@@ -515,6 +546,11 @@ function updateWorld(t, dt) {
   for (const g of world.ghosts) { const u = g.userData, a = u.a + t * u.sp; g.position.set(Math.cos(a) * u.r, u.h + Math.sin(t * 0.8 + u.a) * 3, Math.sin(a) * u.r * 0.8); g.rotation.y = -a - Math.PI / 2; }
   for (const b of world.bats) { const u = b.userData, a = u.a + t * u.sp; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t * 1.3 + u.a) * 4, Math.sin(a) * u.r); b.rotation.y = -a; const f = Math.sin(t * 14 + u.a) * 0.8; u.l.rotation.z = f; u.r.rotation.z = -f; }
   cursor.children[0].position.y = 1.2 + Math.sin(t * 5) * 0.35; goal.rotation.y = t * 1.5; goal.children[1].material.opacity = 0.5 + Math.sin(t * 4) * 0.3;
+  if (world.park === 'sea') {
+    for (const f of world.fish) { const u = f.userData, a = u.a + t * u.sp; f.position.set(Math.cos(a) * u.r, u.h + Math.sin(t * 0.6 + u.a) * 2, Math.sin(a) * u.r); f.rotation.y = -a + (u.sp > 0 ? 0 : Math.PI); }
+    for (const j of world.jelly) { const u = j.userData, k = Math.sin(t * 1.4 + u.ph); j.position.set(u.x, u.h + k * 3, u.z); j.scale.y = j.scale.x * (1 + k * 0.12); }
+    const bp = world.bubbles.geometry.attributes.position; for (let i = 0; i < bp.count; i++) { let y = bp.getY(i) + dt * (3 + (i % 5)); if (y > 70) y = 0; bp.setY(i, y); } bp.needsUpdate = true;
+  }
   // lightning over the fairground: two quick flashes, a bolt far off, thunder a moment later
   if (world.park === 'haunt' && (world.boltT -= dt) <= 0) { world.boltT = 10 + Math.random() * 16; world.flash = 0.42; strike(); if (screen !== 'title') setTimeout(() => AU.thunder(), 500 + Math.random() * 900); }
   const fl = world.flash > 0 && world.park === 'haunt' ? ((world.flash -= dt) > 0.3 || (world.flash < 0.2 && world.flash > 0.06) ? 1 : 0) : 0;
@@ -565,7 +601,7 @@ function addPlayer() {
 
 function showMenu() {
   if (!me) return showWho();
-  B = null; stopRide(); applyCrew(); setPark('haunt'); startDemo();
+  B = null; stopRide(); applyCrew(); setPark('haunt'); drawProps(); startDemo();
   $('#menuWho').textContent = '👤 ' + me.name; $('#menuStars').innerHTML = '<b style="color:var(--gold)">★</b> ' + totalStars() + ' / ' + C.JOBS.length * 3;
   const grid = $('#jobGrid'); grid.innerHTML = '';
   C.JOBS.forEach((j, i) => {
@@ -577,6 +613,7 @@ function showMenu() {
   const b = save.best;
   $('#records').innerHTML = `<div class="t" style="font-size:1.4rem;font-weight:700">🏆 My records</div>Fastest: <b>${b.mph} mph</b><br>Highest: <b>${b.ft} ft</b><br>Most screams: <b>${b.screams}</b><br>Longest flop: <b>${b.flop} ft</b>${b.moon ? ` · on the Moon: <b>${b.moon} ft</b>` : ''}`;
   $('#freeNote').textContent = slots().length > 1 ? slots().length + ' coasters saved. Build anything.' : 'Every piece. No budget. Build anything.';
+  const have = save.badges || {}; $('#badges').innerHTML = BADGES.map(x => `<div class="bdg${have[x.id] ? ' on' : ''}" title="${esc(x.how)}"><i>${have[x.id] ? x.em : '❔'}</i><b>${esc(x.name)}</b><small>${esc(x.how)}</small></div>`).join('');
   const un = C.RIDERS.filter(r => totalStars() >= r.stars).length; $('#crewNote').textContent = `${un} of ${C.RIDERS.length} riders unlocked`;
   show('menu');
 }
@@ -630,6 +667,60 @@ function placeGobbler(r, dt, t) {
   if (!r.woke && st.t > c.head - 1.5) { r.woke = true; AU.growl(); pop('THE GOBBLER IS COMING! 👾'); }
 }
 
+// ---------- badges ----------
+const BADGES = [
+  { id: 'first', em: '🎟️', name: 'First Ride', how: 'Ride any coaster', ok: () => true },
+  { id: 'flop', em: '🤸', name: 'Big Flop', how: 'Flop 200 ft', ok: (res, r) => res.flopFt >= 200 && r.park === 'haunt' },
+  { id: 'moonflop', em: '🌙', name: 'Moon Launch', how: 'Flop 800 ft on the Moon', ok: (res, r) => res.flopFt >= 800 && r.park === 'moon' },
+  { id: 'fast', em: '⚡', name: 'Speed Freak', how: 'Go 45 mph', ok: res => res.topMph >= 45 },
+  { id: 'tall', em: '🗼', name: 'Sky High', how: 'Build 90 ft tall', ok: res => res.maxFt >= 90 },
+  { id: 'scream', em: '😱', name: 'Scream Machine', how: '10 screams in one ride', ok: res => res.screams >= 10 },
+  { id: 'loops', em: '➰', name: 'Loop-a-Lot', how: '3 loops in one ride', ok: res => res.loops >= 3 },
+  { id: 'gobwin', em: '🏃', name: 'Too Fast to Eat', how: 'Get home ahead of the Gobbler', ok: res => res.outcome === 'home' && res.gapFt != null },
+  { id: 'gobbled', em: '👾', name: 'Monster Snack', how: 'Get gobbled', ok: res => res.outcome === 'caught' },
+  { id: 'pit', em: '🔥', name: 'Toasty', how: 'Fall in the fire pit', ok: res => !!res.fell },
+  { id: 'stuck', em: '🛑', name: 'Oops', how: 'Get a train stuck', ok: res => res.outcome === 'stuck' },
+  { id: 'sea', em: '🐙', name: 'Deep Diver', how: 'Ride home under the sea', ok: (res, r) => res.outcome === 'home' && r.park === 'sea' },
+  { id: 'long', em: '⏱️', name: 'Long Rider', how: 'A ride home that lasts 60 seconds', ok: res => res.outcome === 'home' && res.time >= 60 },
+  { id: 'decor', em: '🎃', name: 'Decorator', how: 'Put 10 decorations in a park', ok: () => false },
+  { id: 'stars', em: '🌟', name: 'Star Collector', how: 'Earn 30 stars', ok: () => totalStars() >= 30 },
+  { id: 'all', em: '👑', name: 'Park Legend', how: 'Earn every star', ok: () => totalStars() >= C.JOBS.length * 3 },
+];
+function earn(id) { const b = save.badges || (save.badges = {}); if (b[id]) return null; b[id] = true; return BADGES.find(x => x.id === id); }
+
+// ---------- decorations: Free Build only, saved with the coaster ----------
+const PROPS = {
+  pumpkin: { em: '🎃', make() { const g = new THREE.Group(), b = ball(0.9, lam(0xff7a1a, { emissive: 0x7a2a00 }), 0, 0.72, 0, 10, 8); b.scale.y = 0.8; g.add(b, cyl(0.1, 0.14, 0.4, lam(0x2f7a3a), 0, 1.55, 0, 5), ball(0.16, bas(0xffe23e), -0.3, 0.9, 0.78, 5, 4), ball(0.16, bas(0xffe23e), 0.3, 0.9, 0.78, 5, 4), box(0.6, 0.12, 0.1, bas(0xffe23e), 0, 0.5, 0.85)); return g; } },
+  ghost: { em: '👻', make() { const g = makeGhost(); g.scale.setScalar(2.2); g.position.y = 2.4; const w = new THREE.Group(); w.add(g); return w; } },
+  tree: { em: '🌲', make() { const g = new THREE.Group(), m = lam(0x1d5a3c); g.add(cyl(0.3, 0.4, 1.6, lam(0x3a2412), 0, 0.8, 0, 6), cone(2, 3.4, m, 0, 3, 0, 7), cone(1.4, 2.8, m, 0, 5, 0, 7)); return g; } },
+  torch: { em: '🔥', make() { const g = new THREE.Group(), s = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff9a2e, blending: THREE.AdditiveBlending, depthWrite: false })); s.scale.set(4, 4, 1); s.position.y = 3.1; g.add(cyl(0.12, 0.16, 2.8, lam(0x3a2412), 0, 1.4, 0, 6), cone(0.32, 0.9, bas(0xffd23e), 0, 3.1, 0, 6), s); return g; } },
+  grave: { em: '🪦', make() { const g = new THREE.Group(), m = lam(0x8f8fa3); g.add(box(1.2, 1.3, 0.32, m, 0, 0.65, 0), cyl(0.6, 0.6, 0.32, m, 0, 1.3, 0, 10).rotateX(Math.PI / 2)); return g; } },
+  balloons: { em: '🎈', make() { const g = new THREE.Group(); [[0xff5d9a, -0.5, 4.2], [0x4fd6ff, 0.5, 4.6], [0xffd23e, 0, 5.2]].forEach(([c, x, y]) => { const b = ball(0.55, lam(c, { emissive: 0x222222 }), x, y, 0, 8, 6); b.scale.y = 1.2; g.add(b, cyl(0.02, 0.02, y, bas(0xffffff), x * 0.5, y / 2, 0, 3)); }); return g; } },
+  flag: { em: '🚩', make() { const g = new THREE.Group(); g.add(cyl(0.09, 0.09, 6, lam(0xd7dde3), 0, 3, 0, 6), box(2, 1.2, 0.06, bas(0xff5d9a), 1.05, 5.3, 0)); return g; } },
+};
+const MAX_PROPS = 60, propsG = new THREE.Group(); scene.add(propsG);
+let propsKey = '';
+function drawProps() {
+  const list = B && !B.job ? slots()[save.slot].props || [] : [], key = JSON.stringify(list);
+  if (key === propsKey) return; propsKey = key;
+  for (const ch of [...propsG.children]) { propsG.remove(ch); ch.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  for (const p of list) if (PROPS[p.t]) { const m = PROPS[p.t].make(); m.position.x = p.x; m.position.z = p.z; m.rotation.y = (p.x * 7 + p.z * 13) % 6.28; propsG.add(m); }
+}
+const _ray = new THREE.Raycaster(), _floor = new THREE.Plane(V3(0, 1, 0), 0), _hit = V3();
+// click the ground with a decoration picked: puts one down, or takes away the one that's there
+function clickProp(e) {
+  if (screen !== 'build' || !B || B.job || !B.prop) return;
+  _ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  if (!_ray.ray.intersectPlane(_floor, _hit)) return;
+  const x = Math.round(_hit.x / 2) * 2, z = Math.round(_hit.z / 2) * 2, slot = slots()[save.slot], list = slot.props || (slot.props = []);
+  if (Math.abs(x) > GX * U / 2 + 24 || Math.abs(z) > GZ * U / 2 + 24) { AU.buzz(); toast('That’s too far from the park.'); return; }
+  const near = list.findIndex(p => Math.hypot(p.x - x, p.z - z) < 2.5);
+  if (near >= 0) { list.splice(near, 1); AU.undo(); }
+  else if (list.length >= MAX_PROPS) { AU.buzz(); toast('That’s all ' + MAX_PROPS + ' decorations. Click one to take it away.'); return; }
+  else { list.push({ t: B.prop, x, z }); AU.place(3); if (list.length >= 10) { const b = earn('decor'); if (b) toast('🏅 New badge: ' + b.em + ' ' + b.name + '!'); } }
+  persist(); drawProps();
+}
+
 // ---------- building ----------
 let B = null;
 const parkNow = () => B ? (B.job ? B.job.park || 'haunt' : slots()[save.slot].park || 'haunt') : 'haunt';
@@ -641,7 +732,8 @@ function slots() {
   return save.tracks;
 }
 function pickSlot(i) { save.slot = i; AU.click(); setSeq(slots()[save.slot].seq); setPark(parkNow()); }
-function pickPark(name) { slots()[save.slot].park = name; AU.click(); persist(); setPark(name); refreshBuild(); toast(name === 'moon' ? 'Welcome to the Moon. Everything falls slowly here!' : 'Back at the haunted fairground.'); }
+const PARK_HI = { haunt: 'Back at the haunted fairground.', moon: 'Welcome to the Moon. Everything falls slowly here!', sea: 'Under the sea! Water pushes back hard on a fast train.' };
+function pickPark(name) { slots()[save.slot].park = name; AU.click(); persist(); setPark(name); refreshBuild(); toast(PARK_HI[name]); }
 function newSlot() {
   const t = slots();
   if (t.length >= MAX_SLOTS) { AU.buzz(); toast('That’s all ' + MAX_SLOTS + ' coaster spots. Delete one to make room.'); return; }
@@ -665,7 +757,7 @@ function delSlot() {
 }
 const orb = { yaw: 0.45, pitch: 0.72, dist: 78, target: V3(0, 4, 10), want: V3(0, 4, 10) };
 function openBuild(job) {
-  stopDemo(); B = { job, seq: [], lay: null, path: null };
+  stopDemo(); B = { job, seq: [], lay: null, path: null, prop: null };
   applyCrew();
   const pal = $('#palette'); pal.innerHTML = '';
   C.ORDER.forEach((t, i) => {
@@ -688,7 +780,7 @@ function setSeq(seq, quiet) {
   cursor.position.copy(cc); cursor.rotation.y = -cu.h * Math.PI / 2;
   orb.want.set(clamp(cc.x, -GX * U / 2, GX * U / 2), cc.y * 0.6 + 2, clamp(cc.z, -GZ * U / 2, GZ * U / 2));
   cursor.visible = !B.lay.closed; goal.visible = !B.lay.closed && !(B.job && B.job.req.minFlop);
-  refreshBuild();
+  drawProps(); refreshBuild();
 }
 function refreshBuild() {
   const { job, lay } = B, card = $('#jobCard');
@@ -700,12 +792,15 @@ function refreshBuild() {
     card.innerHTML = `<h3 style="font-size:1.5rem;color:var(--g)">Free Build</h3><div class="say">Every piece is open. Leave the track unfinished to launch your riders off the end.</div>
       <div class="slots">${t.map((x, i) => `<button data-slot="${i}" class="${i === save.slot ? 'go' : ''}" title="${x.seq.length} pieces">🎢 ${i + 1}</button>`).join('')}${t.length < MAX_SLOTS ? '<button id="slotNew">＋ New</button>' : ''}</div>
       <div class="sub" style="font-size:.95rem;margin-top:.4rem">Coaster ${save.slot + 1} of ${t.length}. Every coaster saves by itself.</div>
-      <div class="slots"><button id="parkHaunt" class="${parkNow() === 'moon' ? '' : 'go'}">👻 Fairground</button><button id="parkMoon" class="${parkNow() === 'moon' ? 'go' : ''}">🌙 Moon</button><button id="gobBtn" class="${t[save.slot].gob ? 'go' : ''}">👾 Gobbler</button></div>
+      <div class="slots"><button id="parkHaunt" class="${parkNow() === 'haunt' ? 'go' : ''}">👻 Fair</button><button id="parkMoon" class="${parkNow() === 'moon' ? 'go' : ''}">🌙 Moon</button><button id="parkSea" class="${parkNow() === 'sea' ? 'go' : ''}">🌊 Sea</button><button id="gobBtn" class="${t[save.slot].gob ? 'go' : ''}">👾 Gobbler</button></div>
+      <div class="slots props">${Object.entries(PROPS).map(([k, p]) => `<button data-prop="${k}" class="${B.prop === k ? 'go' : ''}">${p.em}</button>`).join('')}</div>
+      <div class="sub" style="font-size:.95rem;margin-top:.3rem">${B.prop ? 'Click the ground to put one down. Click it again to take it away.' : 'Pick a decoration, then click the ground.'}</div>
       <div class="slots"><button id="codeBtn" style="font-size:.95rem">🔗 Share code</button><button id="slotDel" class="warn" style="font-size:.95rem">✖ Delete this coaster</button></div>
       <div class="tip">💀 Boss Bones: Speed comes from height. A hill with no chain has to be lower than the drop before it.</div>`;
     for (const b of card.querySelectorAll('[data-slot]')) b.onclick = () => pickSlot(+b.dataset.slot);
     if ($('#slotNew')) $('#slotNew').onclick = newSlot;
-    $('#slotDel').onclick = delSlot; $('#parkHaunt').onclick = () => pickPark('haunt'); $('#parkMoon').onclick = () => pickPark('moon'); $('#codeBtn').onclick = showCode;
+    $('#slotDel').onclick = delSlot; $('#parkHaunt').onclick = () => pickPark('haunt'); $('#parkMoon').onclick = () => pickPark('moon'); $('#parkSea').onclick = () => pickPark('sea');
+    for (const b of card.querySelectorAll('[data-prop]')) b.onclick = () => { B.prop = B.prop === b.dataset.prop ? null : b.dataset.prop; AU.click(); refreshBuild(); }; $('#codeBtn').onclick = showCode;
     $('#gobBtn').onclick = () => { const x = slots()[save.slot]; x.gob = !x.gob; AU.click(); if (x.gob) AU.growl(); persist(); refreshBuild(); toast(x.gob ? 'The Gobbler will chase this coaster at 20 mph!' : 'The Gobbler went back to sleep.'); };
   }
   const max = job ? job.req.maxCost : 0, over = max && lay.cost > max;
@@ -884,12 +979,14 @@ function updateRide(dt, t) {
 function bossSays(res, job, pass) {
   if (res.outcome === 'stuck' && res.stall) {
     const s = res.stall;
+    if (s.type === 'loop' && ride.park === 'sea') return `The train fell back out of the loop. Water pushed back the whole way down, so the drop only made <b>${res.topMph} mph</b>. Try a taller drop, or put a 🚀 Rocket right before the loop.`;
     if (s.type === 'loop') return `The train fell back out of the loop. The loop is <b>30 ft</b> tall, and the train only started rolling from <b>${s.refFt} ft</b>. Put a taller drop right before it.`;
     if (s.ft > 4 && s.refFt >= s.ft - 2) return `The train ran out of zoom <b>${s.ft} ft</b> up. It started rolling from <b>${s.refFt} ft</b>, and rubbing on the rails eats a little speed. A hill with no chain has to be <b>lower</b> than the drop before it.`;
     if (s.ft > 4) return `The train ran out of zoom <b>${s.ft} ft</b> up. It was only rolling from <b>${s.refFt} ft</b>. Make that hill lower, or use a ⛓ Chain Lift to pull it up.`;
     return `The train rolled to a stop on flat track. With no drop to give it speed it can only roll about 9 squares. Add a ⛓ Chain Lift and a drop!`;
   }
   if (res.outcome === 'caught') return `The Gobbler caught the train after <b>${res.time} seconds</b>. It runs <b>${ride.st.chase.mph} mph</b> and never slows down, and your train was only doing <b>${res.caughtMph} mph</b>. A ⛓ Chain Lift crawls at 8 mph. Start with a 🚀 Rocket, and keep the slow parts short.`;
+  if (res.outcome === 'fly' && ride.park === 'sea' && !(job && !pass)) return `The riders only floated <b>${res.flopFt} ft</b>. Water pushes back on everything that moves, so they slowed down fast and sank gently to the sand.`;
   if (job && !pass) {
     const bad = C.checkRules(job.req, ride.lay, res).filter(r => r.ok !== true)[0];
     if (res.fell) return `The train hit the Fire Jump too slowly and went in the pit. It needs <b>22 mph</b> or more. Put a taller drop, or a Rocket, right before it.`;
@@ -922,6 +1019,7 @@ function showResult() {
   const b = save.best, rec = [];
   if (res.topMph > b.mph) { b.mph = res.topMph; rec.push('fastest'); } if (res.maxFt > b.ft) { b.ft = res.maxFt; rec.push('highest'); }
   if (res.screams > b.screams) { b.screams = res.screams; rec.push('most screams'); } if (r.park === 'moon') { if (res.flopFt > (b.moon || 0)) { b.moon = res.flopFt; rec.push('longest Moon flop'); } } else if (res.flopFt > b.flop) { b.flop = res.flopFt; rec.push('longest flop'); }
+  const got = BADGES.filter(x => x.ok(res, r)).map(x => earn(x.id)).filter(Boolean);
   persist();
   const after = totalStars(), newR = C.RIDERS.filter(x => after >= x.stars && !wasR.includes(x.id)), newP = C.PAINTS.filter(x => after >= x.stars && !wasP.includes(x.id));
   const next = job ? C.JOBS[C.JOBS.indexOf(job) + 1] : null;
@@ -937,6 +1035,7 @@ function showResult() {
     </table><div>${job ? `<ul class="rules" style="margin:0">${rulesHtml(rules)}</ul>` : `<div class="sub" style="font-size:1.1rem;line-height:1.6">Records<br>Fastest: ${b.mph} mph<br>Highest: ${b.ft} ft<br>Most screams: ${b.screams}<br>Longest flop: ${b.flop} ft</div>`}${r.photo ? `<div class="photo"><img src="${r.photo}" alt=""><span>📸 Ride photo</span></div>` : ''}</div></div>
     <div class="boss">💀 <b>Boss Bones:</b> ${bossSays(res, job, pass)}${guessNote}</div>` +
     (rec.length ? `<div class="unlock">🏆 New record: ${rec.join(', ')}!</div>` : '') +
+    (got.length ? `<div class="unlock">🏅 New badge: ${got.map(x => x.em + ' ' + esc(x.name)).join(', ')}!</div>` : '') +
     (newR.length || newP.length ? `<div class="unlock">🔓 Unlocked: ${[...newR.map(x => x.name), ...newP.map(x => x.name + ' paint')].join(', ')}!</div>` : '') +
     `<div class="row"><button id="resFix">🔧 ${pass ? 'Change it' : 'Fix it'}</button><button id="resAgain">🔁 Ride again</button>${pass && next ? '<button id="resNext" class="go">Next job ➡</button>' : ''}<button id="resMenu"${pass && !next ? ' class="go"' : ''}>🏠 Office</button></div>`;
   $('#result').classList.add('on');
@@ -971,9 +1070,9 @@ function updateDemo(dt, t) {
 
 // ---------- input ----------
 let drag = null;
-canvas.addEventListener('pointerdown', e => { if (screen === 'build') { drag = { x: e.clientX, y: e.clientY }; canvas.setPointerCapture(e.pointerId); } });
-canvas.addEventListener('pointermove', e => { if (drag && screen === 'build') { orb.yaw -= (e.clientX - drag.x) * 0.006; orb.pitch = clamp(orb.pitch + (e.clientY - drag.y) * 0.005, 0.12, 1.45); drag.x = e.clientX; drag.y = e.clientY; } });
-canvas.addEventListener('pointerup', () => { drag = null; });
+canvas.addEventListener('pointerdown', e => { if (screen === 'build') { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); } });
+canvas.addEventListener('pointermove', e => { if (drag && screen === 'build') { drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); orb.yaw -= (e.clientX - drag.x) * 0.006; orb.pitch = clamp(orb.pitch + (e.clientY - drag.y) * 0.005, 0.12, 1.45); drag.x = e.clientX; drag.y = e.clientY; } });
+canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 6) clickProp(e); drag = null; });
 canvas.addEventListener('wheel', e => { if (screen === 'build') { orb.dist = clamp(orb.dist * Math.exp(e.deltaY * 0.001), 22, 170); e.preventDefault(); } }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const hold = (id, fn) => { let t = null; const b = $(id); b.addEventListener('pointerdown', () => { fn(); t = setInterval(fn, 60); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearInterval(t)); };

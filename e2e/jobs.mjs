@@ -16,6 +16,7 @@ export const SOLVE = {
   moonshot: 'stx3 boost up',
   gobble: 'boost liftx2 l l dn2x2 stx2 l l',
   gauntlet: 'boost upx4 l l dn2x2 boost loop cork l l st',
+  deep: 'liftx4 l l dn2x4 loop tun l l stx2',
 };
 // answers that also earn each job's bonus star
 export const BONUS = {
@@ -28,6 +29,7 @@ export const BONUS = {
   moonshot: 'liftx3 boost dn2x3 up',
   gobble: 'boost liftx3 l l dn2x3 jump l l',
   gauntlet: 'boost upx4 l l dn2x2 boost loop cork l l tun',
+  deep: 'liftx2 l l dn2 boost loop dn2 l l stx2',
 };
 let bad = 0;
 const say = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + msg); };
@@ -60,6 +62,10 @@ if (import.meta.main ?? true) {
     say(g('liftx2 l l dnx4 l l st').outcome === 'caught' && g('liftx4 l l dn2x4 loop tun l l stx2').outcome === 'caught', 'the Gobbler catches a train that starts on a slow Chain Lift');
     say(g('boost liftx4 l l dn2x4 loop tun l l stx2').outcome === 'home' && g('l l st l l').outcome === 'home', 'a Rocket start gets the same coaster home ahead of it');
     say(sim(SOLVE.finale).gapFt === null && g(SOLVE.gobble).gapFt > 0, 'no Gobbler, no gap; a chase reports the closest it got'); }
+  { const w = q => C.simulate(C.layout(C.parseSeq(q)), C.PARKS.sea), a = w('liftx3 st dn2x3 stx2'), b = w('stx3 boost up');
+    say(a.topMph < 30 && sim('liftx3 st dn2x3 stx2').topMph > 38, 'under the sea a 60 ft drop makes much less speed (' + a.topMph + ' mph)');
+    say(w('liftx3 l l dn2x3 loop l l st').outcome === 'stuck' && sim('liftx3 l l dn2x3 loop l l st').outcome === 'home', 'a 60 ft drop makes the loop in air and not in water');
+    say(b.flopFt < 80 && C.decodeTrack(C.encodeTrack(['st', 'st'], 'sea')).park === 'sea', 'water stops flying riders fast (' + b.flopFt + ' ft), and a sea coaster keeps its park in the share code'); }
   say(sim('lift dn2 loop st').outcome === 'stuck', 'a 20 ft drop cannot make a 30 ft loop');
   say(sim('liftx2 dn2x2 loop st').outcome === 'fly', 'a 40 ft drop makes the loop');
   say(sim('st l l stx2 l l').outcome === 'home', 'a small flat circuit rolls home on the launch alone');
