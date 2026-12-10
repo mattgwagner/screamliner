@@ -67,6 +67,16 @@ const AU = {
   star(i) { this.tone([660, 880, 1175][i] || 880, 0.35, 'triangle', 0.22); },
   fanfare() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.2, null, i * 0.11)); },
   joined() { [523, 784, 1047].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.16, null, i * 0.08)); },
+  growl() { this.tone(64, 1.2, 'sawtooth', 0.24, 36); this.burst(1, 240, 0.3); },
+  chomp() { [0, 0.17, 0.34, 0.51].forEach(w => this.tone(150, 0.12, 'square', 0.2, 55, w)); this.burst(0.6, 300, 0.4); this.tone(120, 0.6, 'sawtooth', 0.2, 50, 0.9); },
+  heart(vol) { this.tone(58, 0.13, 'sine', vol); this.tone(50, 0.16, 'sine', vol * 0.8, null, 0.15); },
+  thunder() { this.burst(2.4, 110, 0.5); this.burst(0.35, 900, 0.18, 'bandpass'); },
+  // the ride tune: a gallop whose beat is driven by the train's speed
+  rideNote(i) {
+    const prog = [[110, 220, 261.6, 329.6], [87.3, 174.6, 220, 261.6], [130.8, 196, 261.6, 329.6], [98, 196, 246.9, 293.7]], ch = prog[(i >> 3) % 4], k = i % 8;
+    if (k % 4 === 0) this.tone(ch[0], 0.24, 'triangle', 0.12);
+    this.tone(ch[1 + [0, 1, 2, 1, 0, 2, 1, 2][k]] * (k > 3 ? 2 : 1), 0.11, 'square', 0.022);
+  },
   boo() {
     if (!this.ctx) return;
     const t = this.ctx.currentTime, o = this.ctx.createOscillator(), g = this.ctx.createGain(), fl = this.ctx.createBiquadFilter();
@@ -146,7 +156,7 @@ function label(text, { size = 3, color = '#fff', bg = 'rgba(11,6,32,.85)', edge 
   sp.scale.set(size * w / 96, size, 1); sp.renderOrder = 10; return sp;
 }
 
-const world = { ghosts: [], bats: [], grid: null, fw: [], inst: [], trees: [], haunt: [], moonG: null, park: 'haunt' };
+const world = { ghosts: [], bats: [], grid: null, fw: [], inst: [], trees: [], haunt: [], moonG: null, park: 'haunt', boltT: 7, flash: 0, bolt: null };
 function buildWorld() {
   const hs = o => { world.haunt.push(o); scene.add(o); return o; };
   // sky
@@ -505,7 +515,18 @@ function updateWorld(t, dt) {
   for (const g of world.ghosts) { const u = g.userData, a = u.a + t * u.sp; g.position.set(Math.cos(a) * u.r, u.h + Math.sin(t * 0.8 + u.a) * 3, Math.sin(a) * u.r * 0.8); g.rotation.y = -a - Math.PI / 2; }
   for (const b of world.bats) { const u = b.userData, a = u.a + t * u.sp; b.position.set(Math.cos(a) * u.r, u.h + Math.sin(t * 1.3 + u.a) * 4, Math.sin(a) * u.r); b.rotation.y = -a; const f = Math.sin(t * 14 + u.a) * 0.8; u.l.rotation.z = f; u.r.rotation.z = -f; }
   cursor.children[0].position.y = 1.2 + Math.sin(t * 5) * 0.35; goal.rotation.y = t * 1.5; goal.children[1].material.opacity = 0.5 + Math.sin(t * 4) * 0.3;
+  // lightning over the fairground: two quick flashes, a bolt far off, thunder a moment later
+  if (world.park === 'haunt' && (world.boltT -= dt) <= 0) { world.boltT = 10 + Math.random() * 16; world.flash = 0.42; strike(); if (screen !== 'title') setTimeout(() => AU.thunder(), 500 + Math.random() * 900); }
+  const fl = world.flash > 0 && world.park === 'haunt' ? ((world.flash -= dt) > 0.3 || (world.flash < 0.2 && world.flash > 0.06) ? 1 : 0) : 0;
+  world.hemi.intensity = 1.25 + fl * 3; if (world.bolt) world.bolt.visible = fl > 0;
   updateFx(dt);
+}
+function strike() {
+  if (world.bolt) { scene.remove(world.bolt); world.bolt.geometry.dispose(); }
+  const a = Math.random() * 6.283, d = 300 + Math.random() * 150, pts = []; let x = Math.cos(a) * d, z = Math.sin(a) * d;
+  for (let i = 0; i <= 9; i++) { pts.push(V3(x, 230 - i * 25, z)); x += (Math.random() - 0.5) * 34; z += (Math.random() - 0.5) * 34; }
+  world.bolt = world.bolt ? Object.assign(world.bolt, { geometry: new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 1.3, 4) }) : mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 36, 1.3, 4), bas(0xeaf0ff, { fog: false }));
+  scene.add(world.bolt);
 }
 
 // ---------- screens ----------
@@ -573,6 +594,40 @@ function showCrew() {
     b.onclick = () => { AU.click(); save.paint = p.id; persist(); applyCrew(); showCrew(); }; row.append(b);
   }
   show('crew');
+}
+
+// ---------- the Gobbler: it lives under the station and runs the track behind the train ----------
+function makeGobbler() {
+  const g = new THREE.Group(), fur = lam(0x4a1a80, { emissive: 0x1d0838 }), gum = lam(0xc0143f, { emissive: 0x55001a }), tooth = lam(0xfff6d8, { emissive: 0x5a553f }), eye = bas(0xffe23e), pupil = bas(0x0b0620);
+  const body = ball(1.7, fur, 0, 1.9, 0, 14, 10); body.scale.set(1.15, 1, 1.2); g.add(body);
+  const mouth = new THREE.Group(); mouth.position.set(0, 1.7, 1.55);
+  const hole = ball(1.15, gum, 0, 0, 0, 12, 8); hole.scale.set(1.15, 0.85, 0.5); mouth.add(hole);
+  for (let i = 0; i < 7; i++) { const x = (i - 3) * 0.33, z = 0.5 - Math.abs(x) * 0.22; mouth.add(cone(0.15, 0.5, tooth, x, 0.62 - Math.abs(x) * 0.2, z, 5).rotateX(Math.PI), cone(0.15, 0.5, tooth, x + 0.16, -0.62 + Math.abs(x) * 0.2, z, 5)); }
+  g.add(mouth);
+  for (const [x, y, r] of [[0, 4.1, 0.42], [-0.95, 3.7, 0.34], [0.95, 3.7, 0.34]]) g.add(cyl(0.09, 0.13, 1, fur, x * 0.8, y - 0.6, 0.5), ball(r, eye, x, y, 0.6), ball(r * 0.45, pupil, x, y, 0.6 + r * 0.75));
+  const legs = [], arms = [];
+  for (let i = 0; i < 6; i++) { const l = new THREE.Group(); l.position.set(i % 2 ? 0.95 : -0.95, 0.9, 0.9 - Math.floor(i / 2) * 0.9); l.add(cyl(0.16, 0.12, 1, fur, 0, -0.45, 0), ball(0.22, fur, 0, -0.95, 0.1)); legs.push(l); g.add(l); }
+  for (const sx of [-1, 1]) { const a = new THREE.Group(); a.position.set(sx * 1.6, 2.1, 0.5); a.add(cyl(0.15, 0.12, 1.5, fur, 0, 0, 0.75).rotateX(Math.PI / 2)); for (let k = -1; k <= 1; k++) a.add(cone(0.08, 0.35, tooth, k * 0.14, 0, 1.6, 4).rotateX(Math.PI / 2)); arms.push(a); g.add(a); }
+  const glow = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xff2d6a, transparent: true, opacity: 0.45, depthWrite: false, fog: false })); glow.scale.set(9, 9, 1); glow.position.set(0, 2, -0.5); g.add(glow);
+  g.userData = { mouth, legs, arms }; g.visible = false; scene.add(g);
+  return g;
+}
+const gob = makeGobbler();
+const chaseNow = () => B ? (B.job ? B.job.chase || null : slots()[save.slot].gob ? C.GOBBLER : null) : null;
+// where it is this frame. Before its head start is over it waits under the station, then climbs out.
+function placeGobbler(r, dt, t) {
+  const st = r.st, c = st.chase, u = gob.userData;
+  gob.visible = !!c && st.phase !== 'fly'; if (!gob.visible) return;
+  const L = r.path.L, s = r.gulp ? st.s - 2 * GAP - 0.6 : c.s, up = clamp((st.t - (c.head - 1.5)) / 1.5, 0, 1);
+  r.path.at(r.path.closed ? ((s % L) + L) % L : clamp(s, 0, L), _o);
+  const run = st.t > c.head && !st.done;
+  gob.position.copy(_o.p).addScaledVector(_o.n, -4.6 * (1 - up) + (run ? Math.abs(Math.sin(t * 9)) * 0.3 : 0));
+  _m.makeBasis(_cl.copy(_o.n).cross(_o.t), _o.n, _o.t); gob.quaternion.setFromRotationMatrix(_m);
+  gob.scale.setScalar(r.gulp ? Math.min(1.9, 1.25 + (r.gulpT += dt) * 2) : 1.25);
+  u.mouth.scale.y = r.gulp ? 0.35 + Math.abs(Math.sin(t * 13)) * 0.75 : 0.65 + Math.sin(t * 7) * 0.35;
+  u.legs.forEach((l, i) => { l.rotation.x = run ? Math.sin(t * 16 + i * 1.05) * 0.9 : 0; });
+  u.arms.forEach((a, i) => { a.rotation.x = -0.35 + Math.sin(t * 6 + i * 2) * 0.25; });
+  if (!r.woke && st.t > c.head - 1.5) { r.woke = true; AU.growl(); pop('THE GOBBLER IS COMING! 👾'); }
 }
 
 // ---------- building ----------
@@ -645,12 +700,13 @@ function refreshBuild() {
     card.innerHTML = `<h3 style="font-size:1.5rem;color:var(--g)">Free Build</h3><div class="say">Every piece is open. Leave the track unfinished to launch your riders off the end.</div>
       <div class="slots">${t.map((x, i) => `<button data-slot="${i}" class="${i === save.slot ? 'go' : ''}" title="${x.seq.length} pieces">🎢 ${i + 1}</button>`).join('')}${t.length < MAX_SLOTS ? '<button id="slotNew">＋ New</button>' : ''}</div>
       <div class="sub" style="font-size:.95rem;margin-top:.4rem">Coaster ${save.slot + 1} of ${t.length}. Every coaster saves by itself.</div>
-      <div class="slots"><button id="parkHaunt" class="${parkNow() === 'moon' ? '' : 'go'}">👻 Fairground</button><button id="parkMoon" class="${parkNow() === 'moon' ? 'go' : ''}">🌙 Moon</button></div>
+      <div class="slots"><button id="parkHaunt" class="${parkNow() === 'moon' ? '' : 'go'}">👻 Fairground</button><button id="parkMoon" class="${parkNow() === 'moon' ? 'go' : ''}">🌙 Moon</button><button id="gobBtn" class="${t[save.slot].gob ? 'go' : ''}">👾 Gobbler</button></div>
       <div class="slots"><button id="codeBtn" style="font-size:.95rem">🔗 Share code</button><button id="slotDel" class="warn" style="font-size:.95rem">✖ Delete this coaster</button></div>
       <div class="tip">💀 Boss Bones: Speed comes from height. A hill with no chain has to be lower than the drop before it.</div>`;
     for (const b of card.querySelectorAll('[data-slot]')) b.onclick = () => pickSlot(+b.dataset.slot);
     if ($('#slotNew')) $('#slotNew').onclick = newSlot;
     $('#slotDel').onclick = delSlot; $('#parkHaunt').onclick = () => pickPark('haunt'); $('#parkMoon').onclick = () => pickPark('moon'); $('#codeBtn').onclick = showCode;
+    $('#gobBtn').onclick = () => { const x = slots()[save.slot]; x.gob = !x.gob; AU.click(); if (x.gob) AU.growl(); persist(); refreshBuild(); toast(x.gob ? 'The Gobbler will chase this coaster at 20 mph!' : 'The Gobbler went back to sleep.'); };
   }
   const max = job ? job.req.maxCost : 0, over = max && lay.cost > max;
   $('#money').className = over ? 'over' : ''; $('#money').innerHTML = `$${lay.cost}` + (max ? ` <small>of $${max}</small>` : ' <small>spent</small>');
@@ -696,13 +752,13 @@ function takePhoto(r) {
   const g = photoCv.getContext('2d'), cw = canvas.width, ch = canvas.height, w = Math.min(cw, ch * 1.6), h = w / 1.6;
   try { g.drawImage(canvas, (cw - w) / 2, (ch - h) / 2, w, h, 0, 0, 640, 400); r.photo = photoCv.toDataURL('image/jpeg', 0.85); } catch { r.photo = null; }
 }
-const VIEWS = ['seat', 'chase', 'far'];
+const VIEWS = ['seat', 'chase', 'far', 'back'];
 const flyG = new THREE.Group(); scene.add(flyG);
 function startRide(guess) {
   $('#guess').classList.remove('on'); $('#result').classList.remove('on');
   clearGroup(flyG); restoreLane(); seatRiders();
-  ride = { st: C.createRide(B.path, C.PARKS[parkNow()]), park: parkNow(), path: B.path, lay: B.lay, job: B.job, guess, photoS: photoSpot(B.path), photo: null, view: lastView, speed: TEST ? 6 : 1, acc: 0, preI: 0, armsT: 0, endT: 0, shown: false, chain: 0, cam: V3(), look: V3(), first: true };
-  $('#fastBtn').classList.remove('go'); $('#gScr').textContent = '–';
+  ride = { st: C.createRide(B.path, C.PARKS[parkNow()], chaseNow()), beat: 0, beatI: 0, hb: 0, slow: 0, gulp: false, gulpT: 0, woke: false, park: parkNow(), path: B.path, lay: B.lay, job: B.job, guess, photoS: photoSpot(B.path), photo: null, view: lastView, speed: TEST ? 6 : 1, acc: 0, preI: 0, armsT: 0, endT: 0, shown: false, chain: 0, cam: V3(), look: V3(), first: true };
+  $('#fastBtn').classList.remove('go'); $('#gScr').textContent = '–'; $('#gGobble').hidden = !ride.st.chase; $('#gGob').textContent = '–';
   $('#pop').classList.remove('on'); $('#pop').textContent = '';
   cursor.visible = goal.visible = false;
   show('ride'); AU.horn();
@@ -715,14 +771,14 @@ function photoSpot(path) {
   const e = path.events.find(e => e.type === 'loop' || e.type === 'cork' || e.type === 'jump' || e.type === 'tun');
   return e ? e.s0 + 5 : -1;
 }
-function stopRide() { if (ride) { ride = null; AU.ride(0, false); seatRiders(); clearGroup(flyG); restoreLane(); camera.fov = 60; camera.updateProjectionMatrix(); } }
+function stopRide() { gob.visible = false; if (ride) { ride = null; AU.ride(0, false); seatRiders(); clearGroup(flyG); restoreLane(); camera.fov = 60; camera.updateProjectionMatrix(); } }
 function rideFx(fx, r) {
   const st = r.st;
   for (const e of fx) {
     if (e === 'air') { pop('Tummy flip! 😱'); AU.tone(500, 0.5, 'sine', 0.12, 1100); r.armsT = 1.2; }
     else if (e === 'stall') AU.uhoh();
     else if (e === 'launch') {
-      AU.scream(2.2, 1.1); AU.whoosh(); pop(st.fell ? 'INTO THE PIT!' : 'FLOP!!!'); r.armsT = 99;
+      AU.scream(2.2, 1.1); AU.whoosh(); pop(st.fell ? 'INTO THE PIT!' : 'FLOP!!!'); r.armsT = 99; if (!TEST && r.speed === 1) r.slow = 0.9;   // the first moment of a flop plays in slow motion
       for (const rd of train.riders) { scene.attach(rd); rd.userData.spin = V3(Math.random() - 0.5, Math.random() - 0.5, Math.random() - 0.5).normalize().multiplyScalar(5 + Math.random() * 6); }
       const L = st.launch, dir = V3(L.t.x, 0, L.t.z).normalize(), side = V3(-dir.z, 0, dir.x);
       clearLane(L);
@@ -740,7 +796,7 @@ function rideFx(fx, r) {
 }
 function stepRideLive(r, dt, live) {
   const st = r.st, path = r.path;
-  r.acc += dt * r.speed; let n = 0;
+  r.acc += dt * r.speed * (r.slow > 0 ? 0.2 : 1); let n = 0;
   while (r.acc >= C.DT && !st.done && n++ < 200) {
     r.acc -= C.DT; C.stepRide(st);
     if (live) rideFx(st.fx, r);
@@ -791,6 +847,10 @@ function rideCamera(r, dt, view) {
   } else if (view === 'chase') {
     path.at(st.s - GAP, _o); _cl.copy(_o.p).addScaledVector(_o.n, 1.2); _cp.copy(_o.p).addScaledVector(_o.t, -9).add(V3(0, 4.5, 0));
     r.look.lerp(_cl, k * 1.5 > 1 ? 1 : k * 1.5); r.cam.lerp(_cp, k); camera.position.copy(r.cam); camera.up.set(0, 1, 0); camera.lookAt(r.look); fov = 62 + Math.min(14, Math.abs(st.v) * 0.6);
+  } else if (view === 'back') {   // from in front of the train, looking back at the riders and whatever is behind them
+    path.at(Math.min(st.s + 3.5, path.L), _o); _cp.copy(_o.p).addScaledVector(_o.n, 2.7).addScaledVector(_o.t, st.s + 3.5 > path.L ? st.s + 3.5 - path.L : 0);
+    path.at(st.s - GAP * 2, _o); _cl.copy(_o.p).addScaledVector(_o.n, 1.4);
+    r.look.lerp(_cl, k * 2 > 1 ? 1 : k * 2); r.cam.lerp(_cp, k * 2 > 1 ? 1 : k * 2); camera.position.copy(r.cam); camera.up.set(0, 1, 0); camera.lookAt(r.look); fov = 66;
   } else {
     path.at(st.s - GAP, _o); _cl.copy(_o.p); _cp.set(_o.p.x * 0.35, 26 + _o.p.y * 0.5, _o.p.z * 0.35 + 62);
     r.look.lerp(_cl, k); r.cam.lerp(_cp, k); camera.position.copy(r.cam); camera.up.set(0, 1, 0); camera.lookAt(r.look);
@@ -804,8 +864,17 @@ function updateRide(dt, t) {
   const r = ride, st = r.st;
   if (!st.done) stepRideLive(r, dt, true);
   if (r.hands > 0) { r.hands -= dt; r.armsT = Math.max(r.armsT, 0.2); }
-  placeRide(r, dt, t);
-  if (!r.photo && r.photoS > 0 && st.s >= r.photoS && !st.back && !st.done) takePhoto(r); rideCamera(r, dt, st.done && st.phase !== 'fly' && r.endT > 0.5 ? 'chase' : r.view);
+  const live = !st.done && st.phase !== 'fly';
+  if (r.slow > 0) r.slow -= dt;
+  if (live && musicOn && (r.beat += dt * r.speed * (2.2 + Math.abs(st.v) * 0.28)) >= 1) { r.beat = 0; AU.rideNote(r.beatI++); }
+  if (st.chase) {
+    const c = st.chase, gapFt = Math.max(0, Math.round((st.s - 2 * GAP - 2 - c.s) * C.M2FT)), out = st.t > c.head;
+    $('#gGob').textContent = st.outcome === 'caught' ? '0' : st.outcome === 'home' ? '✔' : gapFt;
+    if (live && out && (r.hb -= dt) <= 0) { r.hb = clamp(gapFt / 110, 0.3, 1.2); AU.heart(clamp(0.5 - gapFt / 400, 0.12, 0.45)); }
+    if (st.outcome === 'caught' && !r.gulp) { r.gulp = true; AU.chomp(); AU.scream(1.2, 1.4); pop('GOBBLED! 👾'); for (const rd of train.riders) rd.visible = false; }
+  }
+  placeRide(r, dt * (r.slow > 0 ? 0.2 : 1), t); placeGobbler(r, dt, t);
+  if (!r.photo && r.photoS > 0 && st.s >= r.photoS && !st.back && !st.done) takePhoto(r); rideCamera(r, dt, r.gulp ? 'back' : st.done && st.phase !== 'fly' && r.endT > 0.5 ? 'chase' : r.view); if (r.gulp) for (const rd of train.riders) rd.visible = false;
   AU.ride(st.v, !st.done && st.phase !== 'fly');
   $('#gMph').textContent = Math.round(Math.abs(st.v) * MPH); r.path.at(st.s, _o); $('#gFt').textContent = Math.max(0, Math.round(_o.ft)); $('#gTime').textContent = Math.round(st.t);
   const sc = C.screamsFor(st).total; $('#gScr').textContent = sc ? '😱'.repeat(Math.min(sc, 5)) + (sc > 5 ? '+' + (sc - 5) : '') : '–';
@@ -820,6 +889,7 @@ function bossSays(res, job, pass) {
     if (s.ft > 4) return `The train ran out of zoom <b>${s.ft} ft</b> up. It was only rolling from <b>${s.refFt} ft</b>. Make that hill lower, or use a ⛓ Chain Lift to pull it up.`;
     return `The train rolled to a stop on flat track. With no drop to give it speed it can only roll about 9 squares. Add a ⛓ Chain Lift and a drop!`;
   }
+  if (res.outcome === 'caught') return `The Gobbler caught the train after <b>${res.time} seconds</b>. It runs <b>${ride.st.chase.mph} mph</b> and never slows down, and your train was only doing <b>${res.caughtMph} mph</b>. A ⛓ Chain Lift crawls at 8 mph. Start with a 🚀 Rocket, and keep the slow parts short.`;
   if (job && !pass) {
     const bad = C.checkRules(job.req, ride.lay, res).filter(r => r.ok !== true)[0];
     if (res.fell) return `The train hit the Fire Jump too slowly and went in the pit. It needs <b>22 mph</b> or more. Put a taller drop, or a Rocket, right before it.`;
@@ -836,6 +906,7 @@ function bossSays(res, job, pass) {
   if (res.fell) return `Too slow for the Fire Jump! The train needs <b>22 mph</b> to clear it and was only going <b>${Math.round(ride.st.launch.v * MPH)} mph</b>.`;
   if (res.outcome === 'fly' && ride.park === 'moon') return `The riders flew <b>${res.flopFt} ft</b>. On the Moon a drop makes less speed, but everything stays in the air six times longer. For a giant flop use a 🚀 Rocket: its speed doesn’t care about gravity.`;
   if (res.outcome === 'fly') return `The riders flew <b>${res.flopFt} ft</b> from the end of the track. They were going <b>${Math.round(ride.st.launch.v * MPH)} mph</b> when they left it.`;
+  if (res.outcome === 'home' && res.gapFt != null && (pass || !job)) return `You beat the Gobbler! The closest it got was <b>${res.gapFt} ft</b>. It ran <b>${ride.st.chase.mph} mph</b> the whole way, so your train had to average more than that.`;
   return pass ? 'Now THAT is a ride. Pay the builder!' : `Top speed <b>${res.topMph} mph</b> from a track <b>${res.maxFt} ft</b> tall. Want it faster? Build it taller.`;
 }
 function showResult() {
@@ -846,8 +917,8 @@ function showResult() {
     rules = C.checkRules(job.req, r.lay, res); pass = C.allOk(rules); bonus = pass && C.allOk(C.checkRules(job.bonus, r.lay, res)); called = pass && r.guess === true;
     if (pass) { const s = save.stars[job.id] || (save.stars[job.id] = {}); s.done = true; if (bonus) s.bonus = true; if (called) s.called = true; }
     stars = (pass ? 1 : 0) + (bonus ? 1 : 0) + (called ? 1 : 0);
-    title = pass ? 'JOB DONE!' : res.outcome === 'stuck' ? 'Stuck!' : 'Not yet…'; cls = pass ? 'win' : 'lose';
-  } else { title = res.outcome === 'home' ? 'What a ride!' : res.outcome === 'fly' ? 'FLOP! ' + res.flopFt + ' ft' : 'Stuck!'; cls = res.outcome === 'stuck' ? 'lose' : 'win'; }
+    title = pass ? 'JOB DONE!' : res.outcome === 'caught' ? 'GOBBLED!' : res.outcome === 'stuck' ? 'Stuck!' : 'Not yet…'; cls = pass ? 'win' : 'lose';
+  } else { title = res.outcome === 'home' ? 'What a ride!' : res.outcome === 'fly' ? 'FLOP! ' + res.flopFt + ' ft' : res.outcome === 'caught' ? 'GOBBLED!' : 'Stuck!'; cls = res.outcome === 'stuck' || res.outcome === 'caught' ? 'lose' : 'win'; }
   const b = save.best, rec = [];
   if (res.topMph > b.mph) { b.mph = res.topMph; rec.push('fastest'); } if (res.maxFt > b.ft) { b.ft = res.maxFt; rec.push('highest'); }
   if (res.screams > b.screams) { b.screams = res.screams; rec.push('most screams'); } if (r.park === 'moon') { if (res.flopFt > (b.moon || 0)) { b.moon = res.flopFt; rec.push('longest Moon flop'); } } else if (res.flopFt > b.flop) { b.flop = res.flopFt; rec.push('longest flop'); }
@@ -860,7 +931,7 @@ function showResult() {
     `<div class="cols"><table>
       <tr><td>Top speed</td><td>${res.topMph} mph</td></tr><tr><td>Highest point</td><td>${res.maxFt} ft</td></tr>
       <tr><td>Ride time</td><td>${res.time} s</td></tr><tr><td>Track cost</td><td>$${res.cost}</td></tr>
-      ${res.outcome === 'fly' ? `<tr><td>Flop distance</td><td>${res.flopFt} ft</td></tr>` : ''}
+      ${res.outcome === 'fly' ? `<tr><td>Flop distance</td><td>${res.flopFt} ft</td></tr>` : ''}${res.outcome === 'home' && res.gapFt != null ? `<tr><td>Gobbler got within</td><td>${res.gapFt} ft</td></tr>` : ''}
       <tr><td>Screams</td><td>${res.screams ? '😱'.repeat(Math.min(res.screams, 10)) : 'none'}</td></tr>
       ${res.parts.map(p => `<tr><td class="sub" style="padding-left:1rem;font-size:1rem">${esc(p.label)}</td><td style="font-size:1rem">+${p.n}</td></tr>`).join('')}
     </table><div>${job ? `<ul class="rules" style="margin:0">${rulesHtml(rules)}</ul>` : `<div class="sub" style="font-size:1.1rem;line-height:1.6">Records<br>Fastest: ${b.mph} mph<br>Highest: ${b.ft} ft<br>Most screams: ${b.screams}<br>Longest flop: ${b.flop} ft</div>`}${r.photo ? `<div class="photo"><img src="${r.photo}" alt=""><span>📸 Ride photo</span></div>` : ''}</div></div>
@@ -873,7 +944,7 @@ function showResult() {
   $('#resAgain').onclick = () => { AU.click(); startRide(r.guess); };
   $('#resMenu').onclick = () => { AU.click(); $('#result').classList.remove('on'); showMenu(); };
   if ($('#resNext')) $('#resNext').onclick = () => { AU.click(); $('#result').classList.remove('on'); stopRide(); openBuild(next); };
-  if (pass || (!job && res.outcome !== 'stuck')) { AU.fanfare(); if (pass) { fireworksShow(job === C.JOBS[C.JOBS.length - 1] ? 16 : 7); for (let i = 0; i < stars; i++) setTimeout(() => AU.star(i), 500 + i * 300); } }
+  if (pass || (!job && res.outcome !== 'stuck' && res.outcome !== 'caught')) { AU.fanfare(); if (pass) { fireworksShow(job === C.JOBS[C.JOBS.length - 1] ? 16 : 7); for (let i = 0; i < stars; i++) setTimeout(() => AU.star(i), 500 + i * 300); } }
   r.result = res;
 }
 function backToBuild() { $('#result').classList.remove('on'); stopRide(); setSeq(B.seq, true); show('build'); }

@@ -205,8 +205,10 @@ export function buildPath(lay) {
 }
 
 // ---------- the ride ----------
-export function createRide(path, park = PARKS.haunt) {
+export const GOBBLER = { head: 6, mph: 20 };   // Free Build's Gobbler: a 6 second head start, then 20 mph along the track
+export function createRide(path, park = PARKS.haunt, chase = null) {
   return {
+    chase: chase ? { s: -8, head: chase.head, v: chase.mph / MPH, mph: chase.mph, gap: Infinity } : null,
     g: park.g, drag: park.drag, roll: 0.22 * park.g / G, jumpI: 0, fell: false,
     path, lay: path.lay, s: S0, v: 0, t: 0, phase: 'run', left: false, done: false, outcome: null,
     topV: 0, maxFt: 0, evI: 0, got: [], air: 0, airCool: 0, back: false, backT: 0, refFt: 0, stall: null,
@@ -221,6 +223,12 @@ export function stepRide(st) {
   if (st.done) return;
   if (st.phase === 'fly') return stepFly(st);
   st.t += DT;
+  if (st.chase && st.phase !== 'fly') {   // the Gobbler runs the track behind the train at a steady speed; the station is safe
+    const c = st.chase, safe = path.closed && st.left && st.s >= path.L - 2;
+    c.s = -8 + c.v * Math.max(0, st.t - c.head);
+    const gap = st.s - (NCARS - 1) * GAP - 2 - c.s;
+    if (!safe) { if (st.t > c.head && gap < c.gap) c.gap = gap; if (gap <= 0) { c.caughtMph = Math.round(Math.abs(st.v) * MPH); st.done = true; st.outcome = 'caught'; st.v = 0; return; } }
+  }
   let sy = 0, onLift = false, onBoost = false, onSta = false, inAir = false;
   for (let c = 0; c < NCARS; c++) {
     path.at(st.s - c * GAP, o);
@@ -322,14 +330,14 @@ export function resultOf(st) {
   const sc = screamsFor(st);
   return {
     outcome: st.outcome, time: Math.round(st.t), topMph: Math.round(st.topV * MPH), maxFt: Math.round(st.maxFt / 5) * 5,
-    screams: sc.total, parts: sc.parts, hills: st.got.filter(e => e.type === 'drop').length, loops: st.got.filter(e => e.type === 'loop').length, corks: st.got.filter(e => e.type === 'cork').length, jumps: st.got.filter(e => e.type === 'jump').length, fell: st.fell,
+    screams: sc.total, parts: sc.parts, hills: st.got.filter(e => e.type === 'drop').length, loops: st.got.filter(e => e.type === 'loop').length, caughtMph: st.chase ? st.chase.caughtMph ?? null : null, gapFt: st.chase && isFinite(st.chase.gap) ? Math.max(0, Math.round(st.chase.gap * M2FT)) : null, corks: st.got.filter(e => e.type === 'cork').length, jumps: st.got.filter(e => e.type === 'jump').length, fell: st.fell,
     flopFt: Math.round(st.flop), stall: st.stall && { ft: Math.round(st.stall.ft), refFt: Math.round(st.stall.refFt), type: st.stall.type },
     cost: st.lay.cost,
   };
 }
 
-export function simulate(lay, park) {
-  const st = createRide(buildPath(lay), park);
+export function simulate(lay, park, chase) {
+  const st = createRide(buildPath(lay), park, chase);
   let n = 0;
   while (!st.done && n++ < 80000) stepRide(st);
   return resultOf(st);
@@ -364,12 +372,17 @@ export const JOBS = [
     req: { home: 1, minJumps: 1, maxCost: 800 }, bonus: { minJumps: 2 }, tip: 'The train has to hit the Fire Jump at 22 mph or more. Too slow and everybody goes in the pit.' },
   { id: 'moonshot', title: 'Moon Shot', who: 'bolt', park: 'moon', say: 'We moved the park to the MOON. Launch us 500 ft off the end of the track!', pieces: ALL,
     req: { minFlop: 500, maxCost: 800 }, bonus: { minFlop: 1000 }, tip: 'Things fall slowly on the Moon, so a drop makes much less speed. A Rocket doesn’t care about gravity!' },
+  { id: 'gobble', title: 'Gobbler Run', who: 'boo', chase: { head: 6, mph: 20 }, say: 'Something BIG lives under the station. It chases the train! Get us 40 ft up and home before it eats us.', pieces: ALL,
+    req: { home: 1, chase: 1, minFt: 40, maxCost: 700 }, bonus: { minFt: 60 }, tip: 'The Gobbler runs 20 mph and never slows down. A Chain Lift crawls at 8 mph. What is faster than 20?' },
+  { id: 'gauntlet', title: 'Gobbler Gauntlet', who: 'bones', chase: { head: 5, mph: 25 }, say: 'It is hungrier tonight: 25 mph. I still want 8 screams. Do not let it catch my train.', pieces: ALL,
+    req: { home: 1, chase: 1, minScreams: 8, maxCost: 1000 }, bonus: { minScreams: 10 }, tip: 'Every slow spot lets it catch up. A Rocket up the hill beats a chain, and another Rocket keeps you ahead.' },
 ];
 
 // One line per rule. ok is true, false, or null when only a ride can tell.
 export function checkRules(rules, lay, res) {
   const out = [], R = res, add = (label, ok, now) => out.push({ label, ok, now });
   if (rules.home) add('Comes back to the station', R ? R.outcome === 'home' : lay.closed ? null : false, lay.closed ? '' : 'not joined up yet');
+  if (rules.chase) add('Stays ahead of the Gobbler', R ? R.outcome === 'home' : null, R ? (R.outcome === 'caught' ? 'gobbled!' : R.gapFt != null ? 'closest: ' + R.gapFt + ' ft' : '') : '');
   if (rules.minFlop) add('Riders fly ' + rules.minFlop + ' ft or more', R ? R.outcome === 'fly' && R.flopFt >= rules.minFlop : lay.closed ? false : null, R && R.outcome === 'fly' ? R.flopFt + ' ft' : '');
   if (rules.minFt) add('Goes ' + rules.minFt + ' ft up or higher', R ? R.maxFt >= rules.minFt : lay.maxLv * 10 >= rules.minFt ? null : false, R ? R.maxFt + ' ft' : 'track reaches ' + lay.maxLv * 10 + ' ft');
   if (rules.minMph && rules.maxMph) add('Top speed from ' + rules.minMph + ' to ' + rules.maxMph + ' mph', R ? R.topMph >= rules.minMph && R.topMph <= rules.maxMph : null, R ? R.topMph + ' mph' : '');

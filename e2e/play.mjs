@@ -46,9 +46,9 @@ async function run(w, h, tag, full) {
       if (id === "moon") for (const k of ["c", "c", "ArrowLeft", "ArrowLeft", "d", "d", "d", "d", "ArrowLeft", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(k);
       else await page.evaluate(s => window.__sl.setSeq(s), SOLVE[id]);
       await page.waitForTimeout(300); await shot("10-build-" + id);
-      r = await rideOut(true, ["loop", "boo", "finale", "flop", "twist", "leap", "moonshot"].includes(id) ? "11-ride-" + id : null);
+      r = await rideOut(true, ["loop", "boo", "finale", "flop", "twist", "leap", "moonshot", "gobble", "gauntlet"].includes(id) ? "11-ride-" + id : null);
       say(r.title === "JOB DONE!" && r.stars >= 2, `${tag} ${id}: ${r.title} ${r.stars} stars, ${r.res.topMph} mph ${r.res.maxFt} ft ${r.res.time}s`);
-      if (["flop", "finale", "moonshot", "twist"].includes(id)) await shot("12-result-" + id);
+      if (["flop", "finale", "moonshot", "twist", "gauntlet"].includes(id)) await shot("12-result-" + id);
       if (id === "finale") say(await page.locator("#result .photo img").count() === 1, `${tag} a ride with a big drop gets a ride photo`);
     }
     // a wrong guess and a stuck train explain themselves
@@ -74,16 +74,22 @@ async function run(w, h, tag, full) {
     await page.click("#slotNew"); await page.evaluate(() => window.__sl.setSeq("st st st"));
     await page.click("#codeBtn"); const code = await page.textContent("#codeOut"); await page.fill("#codeIn", "c2 s b2 u"); await shot("16c-code"); await page.click("#codeLoad");
     say(code === "S3" && await page.evaluate(() => window.__sl.save.tracks.length === 3 && window.__sl.B.seq.join(" ") === "lift lift st dn2 dn2 up"), `${tag} a typed share code loads as a new coaster (${code})`);
+    // the Gobbler in Free Build: a slow lift start gets eaten, and the back view shows it coming
+    await page.click("#gobBtn"); await page.evaluate(() => window.__sl.setSeq("liftx2 l l dnx4 l l st")); await shot("16c2-gobbler-build"); await inside("free build with gobbler");
+    await page.click("#rideBtn"); await page.click("#viewBtn"); await page.waitForTimeout(1350); await shot("16c3-gobbler-back");
+    await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c4-gobbled");
+    say(/GOBBLED/.test(await page.textContent("#result h2")) && /Rocket/.test(await page.textContent("#result .boss")), `${tag} a slow start gets gobbled and Boss Bones says why`);
+    await page.click("#resFix"); await page.click("#gobBtn"); await page.evaluate(() => window.__sl.setSeq("lift lift st dn2 dn2 up"));
     await page.click("#parkMoon"); await page.waitForTimeout(400); await shot("16d-moon-build");
     await page.click("#rideBtn"); await page.keyboard.press(" "); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16e-moon-flop");
     const moonFt = await page.evaluate(() => window.__sl.ride.result.flopFt);
     say(moonFt > 150 && moonFt < 400, `${tag} the same coaster flops differently on the Moon (${moonFt} ft)`);
     await page.click("#resFix"); await page.click("#slotDel"); await page.click("#slotDel");
     await page.click("#buildBack");
-    say(await page.locator("#jobGrid .card.locked").count() === 0, `${tag} all ten jobs are open after finishing them`);
+    say(await page.locator("#jobGrid .card.locked").count() === 0, `${tag} every job is open after finishing them`);
     await shot("17-menu-done");
     await page.reload(); await page.waitForFunction(() => window.__sl && window.__sl.screen === "title"); await page.click("#playBtn");
-    say(await page.evaluate(() => window.__sl.save && Object.keys(window.__sl.save.stars).length === 13 && window.__sl.save.tracks.length === 2 && window.__sl.save.tracks[1].seq.length === 3), `${tag} a reload keeps the stars and both free coasters`);
+    say(await page.evaluate(n => window.__sl.save && Object.keys(window.__sl.save.stars).length === n && window.__sl.save.tracks.length === 2 && window.__sl.save.tracks[1].seq.length === 3, Object.keys(SOLVE).length), `${tag} a reload keeps the stars and both free coasters`);
     await page.click("#menuBack"); await page.click("#whoBtn"); await page.click("#whoList .warn"); await page.click("#whoList .warn");
     say(await page.locator("#whoList .row").count() === 0, `${tag} a player can be deleted`);
   }

@@ -44,7 +44,7 @@
   #sMenu .head { display: flex; align-items: center; gap: 1.2rem; }
   #sMenu .head h2 { font-size: 2.6rem; color: var(--g); text-shadow: 0 .2rem 0 #0c5c2c; flex: 1; }
   .pill { background: #0b0620cc; border-radius: 2rem; padding: .5rem 1.1rem; font-size: 1.3rem; pointer-events: auto; }
-  #jobGrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: .8rem; }
+  #jobGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: .8rem; }
   .card { position: relative; background: #1d1240ee; border: .16rem solid #ffffff22; border-radius: 1.1rem; padding: .9rem; text-align: center; cursor: pointer; color: var(--ink); box-shadow: 0 .3rem 0 #0b0620; }
   .card:hover { border-color: var(--g); filter: brightness(1.15); }
   .card.locked { opacity: .6; cursor: default; filter: grayscale(.6); }
@@ -107,6 +107,7 @@
   #gauges { position: absolute; left: 50%; bottom: 1.4rem; transform: translateX(-50%); display: flex; gap: 1rem; align-items: stretch; }
   .gauge { background: #0b0620d9; border-radius: 1.1rem; padding: .6rem 1.3rem; text-align: center; min-width: 9rem; border: .14rem solid #ffffff22; }
   .gauge b { display: block; font-size: 3rem; line-height: 1.05; color: var(--g); font-variant-numeric: tabular-nums; }
+  #gGobble b { color: #ff5d7a; }
   .gauge small { font-size: 1rem; color: #c9b8ff; }
   #gScream b { font-size: 2.1rem; line-height: 1.5; color: var(--o); }
   #rideBtns { position: absolute; right: 1.2rem; top: 1.2rem; display: flex; gap: .6rem; }
@@ -193,6 +194,7 @@
       <div class="gauge"><b id="gFt">0</b><small>ft up</small></div>
       <div class="gauge"><b id="gTime">0</b><small>seconds</small></div>
       <div class="gauge" id="gScream"><b id="gScr">–</b><small>screams</small></div>
+      <div class="gauge" id="gGobble" hidden><b id="gGob">–</b><small>ft ahead of the Gobbler</small></div>
     </div>
   </div>
 

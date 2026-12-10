@@ -14,6 +14,8 @@ export const SOLVE = {
   twist: 'liftx4 l l dn2x4 cork cork l l stx3',
   leap: 'liftx3 l l dn2x3 jump l l st',
   moonshot: 'stx3 boost up',
+  gobble: 'boost liftx2 l l dn2x2 stx2 l l',
+  gauntlet: 'boost upx4 l l dn2x2 boost loop cork l l st',
 };
 // answers that also earn each job's bonus star
 export const BONUS = {
@@ -24,6 +26,8 @@ export const BONUS = {
   long: 'stx7 l st l lift st dn2 stx2 lift st dn2 stx1 lift st dn2 l st l stx4',
   leap: 'liftx4 l l dn2x4 jump jump l l stx3',
   moonshot: 'liftx3 boost dn2x3 up',
+  gobble: 'boost liftx3 l l dn2x3 jump l l',
+  gauntlet: 'boost upx4 l l dn2x2 boost loop cork l l tun',
 };
 let bad = 0;
 const say = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + msg); };
@@ -32,14 +36,14 @@ const sim = s => C.simulate(C.layout(C.parseSeq(s)));
 if (import.meta.main ?? true) {
   for (const job of C.JOBS) {
     const want = C.parseSeq(SOLVE[job.id]), lay = C.layout(want);
-    const res = C.simulate(lay, C.PARKS[job.park || 'haunt']);
+    const res = C.simulate(lay, C.PARKS[job.park || 'haunt'], job.chase);
     const rules = C.checkRules(job.req, lay, res), bonus = C.checkRules(job.bonus, lay, res);
     const used = lay.seq.every(t => job.pieces.includes(t));
     say(C.allOk(rules) && used && lay.seq.length === want.length, `${job.id}: ${res.outcome} $${lay.cost} ${res.topMph}mph ${res.maxFt}ft ${res.time}s screams ${res.screams} hills ${res.hills} loops ${res.loops} flop ${res.flopFt}ft bonus:${C.allOk(bonus)} placed ${lay.seq.length}/${want.length}`);
     if (verbose || !C.allOk(rules)) console.log('     ', rules.filter(r => verbose || r.ok !== true).map(r => `${r.label}=${r.ok}(${r.now})`).join(' | '), res.stall || '');
   }
   for (const job of C.JOBS) {
-    const want = C.parseSeq(BONUS[job.id]), lay = C.layout(want), res = C.simulate(lay, C.PARKS[job.park || 'haunt']);
+    const want = C.parseSeq(BONUS[job.id]), lay = C.layout(want), res = C.simulate(lay, C.PARKS[job.park || 'haunt'], job.chase);
     say(C.allOk(C.checkRules(job.req, lay, res)) && C.allOk(C.checkRules(job.bonus, lay, res)) && lay.seq.every(t => job.pieces.includes(t)) && lay.seq.length === want.length, `${job.id} bonus star is reachable ($${lay.cost})`);
   }
   // the lessons the game teaches have to be true in the physics
@@ -52,6 +56,10 @@ if (import.meta.main ?? true) {
   say(sim('st jump st').fell && sim('liftx2 dn2x2 jump st').jumps === 1, 'slow falls in, fast clears');
   say(C.decodeTrack('D') === null && C.decodeTrack('') === null && C.decodeTrack('S999K').dropped && C.decodeTrack(C.encodeTrack(C.parseSeq(SOLVE.finale), 'moon')).park === 'moon', 'share codes refuse junk and round-trip');
   { const pth = C.buildPath(C.layout(C.parseSeq(SOLVE.twist))); let low = 9; for (let i = 0; i < pth.M; i++) low = Math.min(low, pth.P[i].y + pth.N[i].y * 1.7); say(low > 0.6, 'a rider upside down in a ground-level Twister stays above the ground (' + low.toFixed(2) + ' m)'); }
+  { const g = q => C.simulate(C.layout(C.parseSeq(q)), C.PARKS.haunt, C.GOBBLER);
+    say(g('liftx2 l l dnx4 l l st').outcome === 'caught' && g('liftx4 l l dn2x4 loop tun l l stx2').outcome === 'caught', 'the Gobbler catches a train that starts on a slow Chain Lift');
+    say(g('boost liftx4 l l dn2x4 loop tun l l stx2').outcome === 'home' && g('l l st l l').outcome === 'home', 'a Rocket start gets the same coaster home ahead of it');
+    say(sim(SOLVE.finale).gapFt === null && g(SOLVE.gobble).gapFt > 0, 'no Gobbler, no gap; a chase reports the closest it got'); }
   say(sim('lift dn2 loop st').outcome === 'stuck', 'a 20 ft drop cannot make a 30 ft loop');
   say(sim('liftx2 dn2x2 loop st').outcome === 'fly', 'a 40 ft drop makes the loop');
   say(sim('st l l stx2 l l').outcome === 'home', 'a small flat circuit rolls home on the launch alone');
