@@ -206,7 +206,7 @@ export function buildPath(lay) {
 }
 
 // ---------- the ride ----------
-export const GOBBLER = { head: 6, mph: 20 };   // Free Build's Gobbler: a 6 second head start, then 20 mph along the track
+export const GOBBLER = { head: 3.5, mph: 20 };   // Free Build's Gobbler: a 3.5 second head start, then 20 mph along the track
 export function createRide(path, park = PARKS.haunt, chase = null) {
   return {
     chase: chase ? { s: -8, head: chase.head, v: chase.mph / MPH, mph: chase.mph, gap: Infinity } : null,
@@ -228,7 +228,8 @@ export function stepRide(st) {
     const c = st.chase, safe = path.closed && st.left && st.s >= path.L - 2;
     c.s = -8 + c.v * Math.max(0, st.t - c.head);
     const gap = st.s - (NCARS - 1) * GAP - 2 - c.s;
-    if (!safe) { if (st.t > c.head && gap < c.gap) c.gap = gap; if (gap <= 0) { c.caughtMph = Math.round(Math.abs(st.v) * MPH); st.done = true; st.outcome = 'caught'; st.v = 0; return; } }
+    if (st.t > c.head && gap < c.gap) c.gap = gap;
+    if (!safe) { if (gap <= 0) { c.caughtMph = Math.round(Math.abs(st.v) * MPH); st.done = true; st.outcome = 'caught'; st.v = 0; return; } }
   }
   let sy = 0, onLift = false, onBoost = false, onSta = false, inAir = false;
   for (let c = 0; c < NCARS; c++) {
@@ -373,10 +374,10 @@ export const JOBS = [
     req: { home: 1, minJumps: 1, maxCost: 800 }, bonus: { minJumps: 2 }, tip: 'The train has to hit the Fire Jump at 22 mph or more. Too slow and everybody goes in the pit.' },
   { id: 'moonshot', title: 'Moon Shot', who: 'bolt', park: 'moon', say: 'We moved the park to the MOON. Launch us 500 ft off the end of the track!', pieces: ALL,
     req: { minFlop: 500, maxCost: 800 }, bonus: { minFlop: 1000 }, tip: 'Things fall slowly on the Moon, so a drop makes much less speed. A Rocket doesn’t care about gravity!' },
-  { id: 'gobble', title: 'Gobbler Run', who: 'boo', chase: { head: 6, mph: 20 }, say: 'Something BIG lives under the station. It chases the train! Get us 40 ft up and home before it eats us.', pieces: ALL,
-    req: { home: 1, chase: 1, minFt: 40, maxCost: 700 }, bonus: { minFt: 60 }, tip: 'The Gobbler runs 20 mph and never slows down. A Chain Lift crawls at 8 mph. What is faster than 20?' },
-  { id: 'gauntlet', title: 'Gobbler Gauntlet', who: 'bones', chase: { head: 5, mph: 25 }, say: 'It is hungrier tonight: 25 mph. I still want 8 screams. Do not let it catch my train.', pieces: ALL,
-    req: { home: 1, chase: 1, minScreams: 8, maxCost: 1000 }, bonus: { minScreams: 10 }, tip: 'Every slow spot lets it catch up. A Rocket up the hill beats a chain, and another Rocket keeps you ahead.' },
+  { id: 'gobble', title: 'Gobbler Run', who: 'boo', chase: { head: 3.5, mph: 20 }, say: 'Something BIG lives under the station. It chases the train! Get us 40 ft up and home before it eats us.', pieces: ALL,
+    req: { home: 1, chase: 1, minFt: 40, maxCost: 700 }, bonus: { maxCost: 300 }, tip: 'The Gobbler runs 20 mph and never slows down. A Chain Lift crawls at 8 mph. What is faster than 20?' },
+  { id: 'gauntlet', title: 'Gobbler Gauntlet', who: 'bones', chase: { head: 4, mph: 25 }, say: 'It is hungrier tonight: 25 mph. I still want 8 screams. Do not let it catch my train.', pieces: ALL,
+    req: { home: 1, chase: 1, minScreams: 8, maxCost: 1000 }, bonus: { minScreams: 10 }, tip: 'Every slow spot lets it catch up. A Rocket up a hill is much faster than a chain.' },
   { id: 'deep', title: 'Deep Sea Loop', who: 'snipper', park: 'sea', say: 'Welcome to MY house, the bottom of the sea. Take me through a loop down here and bring me home.', pieces: ALL,
     req: { home: 1, minLoops: 1, maxCost: 900 }, bonus: { minScreams: 8 }, tip: 'Water pushes back much harder than air. A 60 ft drop makes 42 mph up top and only 23 mph down here. The loop needs more than that.' },
 ];
@@ -385,7 +386,7 @@ export const JOBS = [
 export function checkRules(rules, lay, res) {
   const out = [], R = res, add = (label, ok, now) => out.push({ label, ok, now });
   if (rules.home) add('Comes back to the station', R ? R.outcome === 'home' : lay.closed ? null : false, lay.closed ? '' : 'not joined up yet');
-  if (rules.chase) add('Stays ahead of the Gobbler', R ? R.outcome === 'home' : null, R ? (R.outcome === 'caught' ? 'gobbled!' : R.gapFt != null ? 'closest: ' + R.gapFt + ' ft' : '') : '');
+  if (rules.chase) add('Stays ahead of the Gobbler', R ? R.outcome !== 'caught' : null, R ? (R.outcome === 'caught' ? 'gobbled!' : R.gapFt != null ? 'closest: ' + R.gapFt + ' ft' : '') : '');
   if (rules.minFlop) add('Riders fly ' + rules.minFlop + ' ft or more', R ? R.outcome === 'fly' && R.flopFt >= rules.minFlop : lay.closed ? false : null, R && R.outcome === 'fly' ? R.flopFt + ' ft' : '');
   if (rules.minFt) add('Goes ' + rules.minFt + ' ft up or higher', R ? R.maxFt >= rules.minFt : lay.maxLv * 10 >= rules.minFt ? null : false, R ? R.maxFt + ' ft' : 'track reaches ' + lay.maxLv * 10 + ' ft');
   if (rules.minMph && rules.maxMph) add('Top speed from ' + rules.minMph + ' to ' + rules.maxMph + ' mph', R ? R.topMph >= rules.minMph && R.topMph <= rules.maxMph : null, R ? R.topMph + ' mph' : '');

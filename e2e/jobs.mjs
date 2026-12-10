@@ -27,7 +27,6 @@ export const BONUS = {
   long: 'stx7 l st l lift st dn2 stx2 lift st dn2 stx1 lift st dn2 l st l stx4',
   leap: 'liftx4 l l dn2x4 jump jump l l stx3',
   moonshot: 'liftx3 boost dn2x3 up',
-  gobble: 'boost liftx3 l l dn2x3 jump l l',
   gauntlet: 'boost upx4 l l dn2x2 boost loop cork l l tun',
   deep: 'liftx2 l l dn2 boost loop dn2 l l stx2',
 };
@@ -59,8 +58,10 @@ if (import.meta.main ?? true) {
   say(C.decodeTrack('D') === null && C.decodeTrack('') === null && C.decodeTrack('S999K').dropped && C.decodeTrack(C.encodeTrack(C.parseSeq(SOLVE.finale), 'moon')).park === 'moon', 'share codes refuse junk and round-trip');
   { const pth = C.buildPath(C.layout(C.parseSeq(SOLVE.twist))); let low = 9; for (let i = 0; i < pth.M; i++) low = Math.min(low, pth.P[i].y + pth.N[i].y * 1.7); say(low > 0.6, 'a rider upside down in a ground-level Twister stays above the ground (' + low.toFixed(2) + ' m)'); }
   { const g = q => C.simulate(C.layout(C.parseSeq(q)), C.PARKS.haunt, C.GOBBLER);
-    say(g('liftx2 l l dnx4 l l st').outcome === 'caught' && g('liftx4 l l dn2x4 loop tun l l stx2').outcome === 'caught', 'the Gobbler catches a train that starts on a slow Chain Lift');
-    say(g('boost liftx4 l l dn2x4 loop tun l l stx2').outcome === 'home' && g('l l st l l').outcome === 'home', 'a Rocket start gets the same coaster home ahead of it');
+    say(['liftx2 l l dnx4 l l st', 'liftx4 l l dn2x4 loop tun l l stx2', 'liftx2 dn2 l l stx3 dn2 l l', 'liftx2 l l dn2x2 stx2 l l st'].every(q => g(q).outcome === 'caught'), 'the Gobbler catches a train that starts on a slow Chain Lift');
+    say(g('boost liftx2 l l dn2x2 stx2 l l').outcome === 'home' && g('l l st l l').outcome === 'home', 'a Rocket start gets the same coaster home ahead of it');
+    say(C.simulate(C.layout(C.parseSeq('up lift dn2 up dn2 l l st cork tun tun tun l l')), C.PARKS.haunt, C.JOBS.find(j => j.id === 'gauntlet').chase).outcome === 'caught', 'the Gauntlet catches an 8-scream coaster with no Rocket');
+    { const r = g('boost upx6 l l'); say(r.outcome === 'caught', 'a train that rolls back into the Gobbler is caught'); }
     say(sim(SOLVE.finale).gapFt === null && g(SOLVE.gobble).gapFt > 0, 'no Gobbler, no gap; a chase reports the closest it got'); }
   { const w = q => C.simulate(C.layout(C.parseSeq(q)), C.PARKS.sea), a = w('liftx3 st dn2x3 stx2'), b = w('stx3 boost up');
     say(a.topMph < 30 && sim('liftx3 st dn2x3 stx2').topMph > 38, 'under the sea a 60 ft drop makes much less speed (' + a.topMph + ' mph)');
@@ -70,7 +71,7 @@ if (import.meta.main ?? true) {
   say(sim('liftx2 dn2x2 loop st').outcome === 'fly', 'a 40 ft drop makes the loop');
   say(sim('st l l stx2 l l').outcome === 'home', 'a small flat circuit rolls home on the launch alone');
   say(sim('stx8').outcome === 'fly' && sim('stx8').flopFt < 40, 'a slow run off the end is a small flop');
-  for (const [ft, s] of [[20, 'lift st dn2 stx3'], [40, 'liftx2 st dn2x2 stx3'], [60, 'liftx3 st dn2x3 stx2'], [80, 'liftx4 st dn2x4 st']]) console.log(`      ${ft} ft drop -> top ${sim(s).topMph} mph`);
+  for (const [ft, s] of [[20, 'lift st dn2 stx3'], [40, 'liftx2 st dn2x2 stx3'], [60, 'liftx3 st dn2x3 stx2'], [80, 'liftx4 l l dn2x4 st']]) console.log(`      ${ft} ft drop -> top ${sim(s).topMph} mph`);
   if (bad) { console.error(bad + ' failed'); process.exit(1); }
   console.log('jobs gate ok');
 }

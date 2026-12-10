@@ -76,7 +76,7 @@ async function run(w, h, tag, full) {
     say(code === "S3" && await page.evaluate(() => window.__sl.save.tracks.length === 3 && window.__sl.B.seq.join(" ") === "lift lift st dn2 dn2 up"), `${tag} a typed share code loads as a new coaster (${code})`);
     // the Gobbler in Free Build: a slow lift start gets eaten, and the back view shows it coming
     await page.click("#gobBtn"); await page.evaluate(() => window.__sl.setSeq("liftx2 l l dnx4 l l st")); await shot("16c2-gobbler-build"); await inside("free build with gobbler");
-    await page.click("#rideBtn"); await page.click("#viewBtn"); await page.waitForTimeout(1350); await shot("16c3-gobbler-back");
+    await page.click("#rideBtn"); await page.click("#viewBtn"); await page.waitForTimeout(850); await shot("16c3-gobbler-back");
     await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c4-gobbled");
     say(/GOBBLED/.test(await page.textContent("#result h2")) && /Rocket/.test(await page.textContent("#result .boss")), `${tag} a slow start gets gobbled and Boss Bones says why`);
     await page.click("#resFix"); await page.click("#gobBtn"); await page.evaluate(() => window.__sl.setSeq("lift lift st dn2 dn2 up"));
@@ -102,7 +102,7 @@ async function run(w, h, tag, full) {
     say(await page.locator("#badges .bdg.on").count() >= 8, `${tag} badges earned along the way show in the office (${await page.locator("#badges .bdg.on").count()})`);
     await page.reload(); await page.waitForFunction(() => window.__sl && window.__sl.screen === "title"); await page.click("#playBtn");
     say(await page.evaluate(n => window.__sl.save && Object.keys(window.__sl.save.stars).length === n && window.__sl.save.tracks.length === 2 && window.__sl.save.tracks[1].seq.length === 3, Object.keys(SOLVE).length), `${tag} a reload keeps the stars and both free coasters`);
-    await page.click("#menuBack"); await page.click("#whoBtn"); await page.click("#whoList .warn"); await page.click("#whoList .warn");
+    await page.click("#menuBack"); await page.click("#whoBtn"); await page.click("#whoList .warn"); await page.waitForTimeout(200); await page.click("#whoList .warn");
     say(await page.locator("#whoList .row").count() === 0, `${tag} a player can be deleted`);
   }
   say(!errors.length, `${tag} no console errors ${errors.slice(0, 3).join(" | ")}`);

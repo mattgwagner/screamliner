@@ -1,6 +1,6 @@
 # Screamliner
 
-A haunted fairground at night. Lay roller-coaster track one piece at a time, fill the train with friends from the other games, then ride it yourself from the second car. Thirteen riders each want a different ride. Leave the track unfinished and the train shoots off the end, and the game measures how far everybody flew.
+A haunted fairground at night. Lay roller-coaster track one piece at a time, fill the train with friends from the other games, then ride it yourself from the second car. Sixteen jobs, each from a rider who wants a different ride, in three parks: the fairground, the Moon and the bottom of the sea. Leave the track unfinished and the train shoots off the end, and the game measures how far everybody flew.
 
 ## Run it
 
@@ -39,10 +39,11 @@ A track is a list of piece names after the station (`save.drafts[jobId]`, `save.
 
 ### The ride
 
-`stepRide()` advances one fixed step of 1/120 s, and the live ride and the tests both call it, so they agree. The train is three cars on the path. Gravity acts along the slope averaged over the cars, with rolling friction and drag. The station launches at 13 mph, a Chain Lift holds 8 mph, and a Rocket pushes to 35 mph. A ride ends one of three ways:
+`stepRide()` advances one fixed step of 1/120 s, and the live ride and the tests both call it, so they agree. The train is three cars on the path. Gravity acts along the slope averaged over the cars, with rolling friction and drag. The station launches at 13 mph, a Chain Lift holds 8 mph, and a Rocket pushes to 35 mph. A ride ends one of four ways:
 
 - `home`: a closed track, back in the station.
 - `stuck`: the train stopped and rolled back.
+- `caught`: the Gobbler reached the train (see below).
 - `fly`: an open track. Cars and riders leave the end as simple bouncing bodies, and the flop distance is the farthest rider from the end of the track.
 
 What that teaches, without a label on screen: speed comes from height (20 ft is about 26 mph, 40 ft about 35, 60 ft about 42, 80 ft about 47), and a hill with no chain has to be lower than the drop before it. When a train sticks, Boss Bones says how high it started rolling and how high it got.
@@ -51,13 +52,20 @@ Screams are the excitement score: drops of 20 ft or more, loops, tunnels, rocket
 
 ### Parks
 
-`PARKS` in `core.js`: the haunted fairground, and the same plot on the Moon with one-sixth gravity and no air drag. Free Build picks a park per coaster, and a job can name one (`park: 'moon'`). On the Moon a drop makes much less speed, so flops from a drop go about as far as on Earth; a Rocket's 35 mph doesn't depend on gravity and sends riders about 900 ft.
+`PARKS` in `core.js`: the haunted fairground, the same plot on the Moon with one-sixth gravity and no air drag, and the same plot under the sea, where water drags hard on the train and on flying riders. Free Build picks a park per coaster, and a job can name one (`park: 'moon'`). `LOOK` in `game.js` holds each park's colours. On the Moon a drop makes much less speed, so flops from a drop go about as far as on Earth; a Rocket's 35 mph doesn't depend on gravity and sends riders about 900 ft. Under the sea drag grows with the square of speed, so taller drops stop paying off (20 ft is about 16 mph, 40 about 20, 60 about 23, 80 about 24), a 60 ft drop no longer makes the loop, and a flop stops within about 40 ft.
+
+### The Gobbler
+
+A chase is `{ head, mph }`: after `head` seconds a monster leaves the station and runs the track at a steady `mph`. `createRide(path, park, chase)` carries it, and `stepRide` ends the ride as `caught` when it reaches the last car. The station is safe. Two jobs have one (`chase` on the job), and Free Build can switch it on per coaster (`GOBBLER`, 3.5 seconds and 20 mph). A Chain Lift holds 8 mph, so a 40 ft coaster that starts on a lift gets caught and the same coaster behind a Rocket gets home. The head start is what decides that: at 6 seconds a quarter of lift-only circuits got home.
 
 ### Photo, codes, hands up
 
 - A second camera in front of the train takes one picture partway down the biggest drop (`photoSpot`, `takePhoto`), and the result card shows it.
 - **Share code**: `encodeTrack` / `decodeTrack` turn a coaster into letters and counts a friend can type (`C4L2B4OT`, `M-` in front for the Moon). A loaded code goes into a new coaster spot.
-- During the ride, Space or 🙌 raises everyone's hands and H or 📯 honks.
+- During the ride, Space or 🙌 raises everyone's hands and H or 📯 honks. V cycles four views: seat, chase, far, and looking back over the riders.
+- The ride tune's beat follows the train's speed. The first moment of a flop plays in slow motion. Lightning strikes over the fairground.
+- **Badges**: `BADGES` in `game.js`, sixteen of them, checked against each ride's result and kept in `save.badges`.
+- **Decorations**: in Free Build, pick one and click the ground. They are saved with the coaster (`save.tracks[n].props`) and are scenery only.
 
 ### Jobs
 
@@ -70,5 +78,5 @@ Screams are the excitement score: drops of 20 ft or more, loops, tunnels, rocket
 
 ## Tests
 
-- `e2e/jobs.mjs` (no browser): every job has a known answer that passes, every bonus star is reachable, and the lessons are true in the physics (a coasting hill as tall as the drop gets stuck, a 20 ft drop can't make the loop, a slow train doesn't clear a Fire Jump). It also checks share codes and that an upside-down rider in a Twister stays above the ground.
-- `e2e/play.mjs`: clicks through the whole game at 1920×1080 and the first job at 1366×768. Adds a player, builds job 1 by clicking and job 2 by keyboard, rides all ten jobs, checks a stuck train explains itself, flops in Free Build, switches camera views, reloads, deletes the player. It fails on any console error or any button outside the window. Screenshots land in `shots/`.
+- `e2e/jobs.mjs` (no browser): every job has a known answer that passes, every bonus star is reachable, and the lessons are true in the physics (a coasting hill as tall as the drop gets stuck, a 20 ft drop can't make the loop, a slow train doesn't clear a Fire Jump, a lift start gets caught by the Gobbler, a 60 ft drop makes the loop in air and not in water). It also checks share codes and that an upside-down rider in a Twister stays above the ground.
+- `e2e/play.mjs`: clicks through the whole game at 1920×1080 and the first job at 1366×768. Adds a player, builds job 1 by clicking and job 2 by keyboard, rides every job, checks a stuck train explains itself, flops in Free Build, switches camera views, reloads, deletes the player. It fails on any console error or any button outside the window. Screenshots land in `shots/`.

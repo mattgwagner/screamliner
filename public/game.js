@@ -295,7 +295,7 @@ function buildWorld() {
   for (let i = 0; i < 18; i++) {
     const f = new THREE.Group(), m = lam([0xffa94d, 0x4fd6ff, 0xffe23e, 0xff6f91][i % 4], { emissive: 0x222222 });
     f.add(ball(0.9, m, 0, 0, 0, 8, 6), cone(0.6, 1, m, 0, 0, -1.1, 4).rotateX(-Math.PI / 2), ball(0.14, bas(0x0b0620), 0.35, 0.2, 0.6, 5, 4), ball(0.14, bas(0x0b0620), -0.35, 0.2, 0.6, 5, 4));
-    f.children[0].scale.set(0.45, 0.8, 1.3); f.scale.setScalar(0.8 + (i % 5) * 0.35); f.userData = { a: i * 1.3, r: 30 + (i * 37) % 130, h: 6 + (i * 11) % 40, sp: (i % 2 ? 1 : -1) * (0.12 + (i % 4) * 0.05) };
+    f.children[0].scale.set(0.45, 0.8, 1.3); f.scale.setScalar(0.8 + (i % 5) * 0.35); f.userData = { a: i * 1.3, r: 78 + (i * 37) % 110, h: 6 + (i * 11) % 40, sp: (i % 2 ? 1 : -1) * (0.12 + (i % 4) * 0.05) };
     seaGrp.add(f); world.fish.push(f);
   }
   const whale = new THREE.Group(), wm = lam(0x16405c);
@@ -670,7 +670,7 @@ function placeGobbler(r, dt, t) {
 // ---------- badges ----------
 const BADGES = [
   { id: 'first', em: '🎟️', name: 'First Ride', how: 'Ride any coaster', ok: () => true },
-  { id: 'flop', em: '🤸', name: 'Big Flop', how: 'Flop 200 ft', ok: (res, r) => res.flopFt >= 200 && r.park === 'haunt' },
+  { id: 'flop', em: '🤸', name: 'Big Flop', how: 'Flop 200 ft at the fairground', ok: (res, r) => res.flopFt >= 200 && r.park === 'haunt' },
   { id: 'moonflop', em: '🌙', name: 'Moon Launch', how: 'Flop 800 ft on the Moon', ok: (res, r) => res.flopFt >= 800 && r.park === 'moon' },
   { id: 'fast', em: '⚡', name: 'Speed Freak', how: 'Go 45 mph', ok: res => res.topMph >= 45 },
   { id: 'tall', em: '🗼', name: 'Sky High', how: 'Build 90 ft tall', ok: res => res.maxFt >= 90 },
@@ -704,15 +704,19 @@ function drawProps() {
   const list = B && !B.job ? slots()[save.slot].props || [] : [], key = JSON.stringify(list);
   if (key === propsKey) return; propsKey = key;
   for (const ch of [...propsG.children]) { propsG.remove(ch); ch.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  for (const p of list) if (PROPS[p.t]) { const m = PROPS[p.t].make(); m.position.x = p.x; m.position.z = p.z; m.rotation.y = (p.x * 7 + p.z * 13) % 6.28; propsG.add(m); }
+  for (const p of list) if (PROPS[p.t]) { const m = PROPS[p.t].make(); m.position.x = p.x; m.position.z = p.z; m.rotation.y = (p.x * 7 + p.z * 13) % 6.28; m.userData.p = p; propsG.add(m); }
 }
 const _ray = new THREE.Raycaster(), _floor = new THREE.Plane(V3(0, 1, 0), 0), _hit = V3();
 // click the ground with a decoration picked: puts one down, or takes away the one that's there
 function clickProp(e) {
   if (screen !== 'build' || !B || B.job || !B.prop) return;
   _ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  const slot = slots()[save.slot], list = slot.props || (slot.props = []);
+  let on = _ray.intersectObjects(propsG.children, true).find(h => !h.object.isSprite); on = on && on.object;   // clicking any part of one takes it away
+  while (on && on.parent !== propsG) on = on.parent;
+  if (on) { list.splice(list.indexOf(on.userData.p), 1); AU.undo(); persist(); drawProps(); return; }
   if (!_ray.ray.intersectPlane(_floor, _hit)) return;
-  const x = Math.round(_hit.x / 2) * 2, z = Math.round(_hit.z / 2) * 2, slot = slots()[save.slot], list = slot.props || (slot.props = []);
+  const x = Math.round(_hit.x / 2) * 2, z = Math.round(_hit.z / 2) * 2;
   if (Math.abs(x) > GX * U / 2 + 24 || Math.abs(z) > GZ * U / 2 + 24) { AU.buzz(); toast('That’s too far from the park.'); return; }
   const near = list.findIndex(p => Math.hypot(p.x - x, p.z - z) < 2.5);
   if (near >= 0) { list.splice(near, 1); AU.undo(); }
@@ -752,7 +756,7 @@ function loadCode() {
 let delSure = 0;
 function delSlot() {
   const t = slots();
-  if (Date.now() < delSure) { delSure = 0; if (t.length > 1) t.splice(save.slot, 1); else t[0].seq = []; AU.undo(); pickSlot(Math.min(save.slot, t.length - 1)); }
+  if (Date.now() < delSure) { delSure = 0; if (t.length > 1) t.splice(save.slot, 1); else t[0] = { seq: [] }; AU.undo(); pickSlot(Math.min(save.slot, t.length - 1)); }
   else { delSure = Date.now() + 2500; const b = $('#slotDel'); if (b) b.textContent = 'Sure? Tap again'; setTimeout(() => { const b2 = $('#slotDel'); if (b2) b2.textContent = '✖ Delete this coaster'; }, 2500); }
 }
 const orb = { yaw: 0.45, pitch: 0.72, dist: 78, target: V3(0, 4, 10), want: V3(0, 4, 10) };
@@ -961,7 +965,7 @@ function updateRide(dt, t) {
   if (r.hands > 0) { r.hands -= dt; r.armsT = Math.max(r.armsT, 0.2); }
   const live = !st.done && st.phase !== 'fly';
   if (r.slow > 0) r.slow -= dt;
-  if (live && musicOn && (r.beat += dt * r.speed * (2.2 + Math.abs(st.v) * 0.28)) >= 1) { r.beat = 0; AU.rideNote(r.beatI++); }
+  if (live && musicOn && (r.beat += dt * (2.2 + Math.abs(st.v) * 0.28)) >= 1) { r.beat = 0; AU.rideNote(r.beatI++); }
   if (st.chase) {
     const c = st.chase, gapFt = Math.max(0, Math.round((st.s - 2 * GAP - 2 - c.s) * C.M2FT)), out = st.t > c.head;
     $('#gGob').textContent = st.outcome === 'caught' ? '0' : st.outcome === 'home' ? '✔' : gapFt;
@@ -979,13 +983,14 @@ function updateRide(dt, t) {
 function bossSays(res, job, pass) {
   if (res.outcome === 'stuck' && res.stall) {
     const s = res.stall;
-    if (s.type === 'loop' && ride.park === 'sea') return `The train fell back out of the loop. Water pushed back the whole way down, so the drop only made <b>${res.topMph} mph</b>. Try a taller drop, or put a 🚀 Rocket right before the loop.`;
+    if (s.type === 'loop' && ride.park === 'sea') return `The train fell back out of the loop. Water pushes back hard down here, so the train was only going <b>${res.topMph} mph</b> at its fastest. Try a taller drop, or put a 🚀 Rocket right before the loop.`;
     if (s.type === 'loop') return `The train fell back out of the loop. The loop is <b>30 ft</b> tall, and the train only started rolling from <b>${s.refFt} ft</b>. Put a taller drop right before it.`;
     if (s.ft > 4 && s.refFt >= s.ft - 2) return `The train ran out of zoom <b>${s.ft} ft</b> up. It started rolling from <b>${s.refFt} ft</b>, and rubbing on the rails eats a little speed. A hill with no chain has to be <b>lower</b> than the drop before it.`;
     if (s.ft > 4) return `The train ran out of zoom <b>${s.ft} ft</b> up. It was only rolling from <b>${s.refFt} ft</b>. Make that hill lower, or use a ⛓ Chain Lift to pull it up.`;
     return `The train rolled to a stop on flat track. With no drop to give it speed it can only roll about 9 squares. Add a ⛓ Chain Lift and a drop!`;
   }
-  if (res.outcome === 'caught') return `The Gobbler caught the train after <b>${res.time} seconds</b>. It runs <b>${ride.st.chase.mph} mph</b> and never slows down, and your train was only doing <b>${res.caughtMph} mph</b>. A ⛓ Chain Lift crawls at 8 mph. Start with a 🚀 Rocket, and keep the slow parts short.`;
+  if (res.outcome === 'caught' && ride.st.back) return `The train ran out of zoom on a hill and rolled <b>backwards</b>, right into the Gobbler. A hill with no chain has to be lower than the drop or Rocket before it.`;
+  if (res.outcome === 'caught') return `The Gobbler caught the train after <b>${res.time} seconds</b>. It runs <b>${ride.st.chase.mph} mph</b> and never slows down, and your train was only doing <b>${res.caughtMph} mph</b>. ${ride.lay.seq.includes('lift') ? 'A ⛓ Chain Lift crawls at 8 mph. ' : ''}Start with a 🚀 Rocket, and keep the slow parts short.`;
   if (res.outcome === 'fly' && ride.park === 'sea' && !(job && !pass)) return `The riders only floated <b>${res.flopFt} ft</b>. Water pushes back on everything that moves, so they slowed down fast and sank gently to the sand.`;
   if (job && !pass) {
     const bad = C.checkRules(job.req, ride.lay, res).filter(r => r.ok !== true)[0];
@@ -1003,7 +1008,7 @@ function bossSays(res, job, pass) {
   if (res.fell) return `Too slow for the Fire Jump! The train needs <b>22 mph</b> to clear it and was only going <b>${Math.round(ride.st.launch.v * MPH)} mph</b>.`;
   if (res.outcome === 'fly' && ride.park === 'moon') return `The riders flew <b>${res.flopFt} ft</b>. On the Moon a drop makes less speed, but everything stays in the air six times longer. For a giant flop use a 🚀 Rocket: its speed doesn’t care about gravity.`;
   if (res.outcome === 'fly') return `The riders flew <b>${res.flopFt} ft</b> from the end of the track. They were going <b>${Math.round(ride.st.launch.v * MPH)} mph</b> when they left it.`;
-  if (res.outcome === 'home' && res.gapFt != null && (pass || !job)) return `You beat the Gobbler! The closest it got was <b>${res.gapFt} ft</b>. It ran <b>${ride.st.chase.mph} mph</b> the whole way, so your train had to average more than that.`;
+  if (res.outcome === 'home' && res.gapFt != null && (pass || !job)) return `You beat the Gobbler! The closest it got was <b>${res.gapFt} ft</b>. It left <b>${ride.st.chase.head} seconds</b> after you and ran <b>${ride.st.chase.mph} mph</b> the whole way.`;
   return pass ? 'Now THAT is a ride. Pay the builder!' : `Top speed <b>${res.topMph} mph</b> from a track <b>${res.maxFt} ft</b> tall. Want it faster? Build it taller.`;
 }
 function showResult() {
@@ -1072,7 +1077,7 @@ function updateDemo(dt, t) {
 let drag = null;
 canvas.addEventListener('pointerdown', e => { if (screen === 'build') { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); } });
 canvas.addEventListener('pointermove', e => { if (drag && screen === 'build') { drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); orb.yaw -= (e.clientX - drag.x) * 0.006; orb.pitch = clamp(orb.pitch + (e.clientY - drag.y) * 0.005, 0.12, 1.45); drag.x = e.clientX; drag.y = e.clientY; } });
-canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 6) clickProp(e); drag = null; });
+canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 6 && e.button === 0) clickProp(e); drag = null; });
 canvas.addEventListener('wheel', e => { if (screen === 'build') { orb.dist = clamp(orb.dist * Math.exp(e.deltaY * 0.001), 22, 170); e.preventDefault(); } }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
 const hold = (id, fn) => { let t = null; const b = $(id); b.addEventListener('pointerdown', () => { fn(); t = setInterval(fn, 60); }); for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) b.addEventListener(ev, () => clearInterval(t)); };
