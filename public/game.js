@@ -386,6 +386,39 @@ function makeRider(id) {
     for (const s of [-1, 1]) g.add(cone(0.07, 0.1, bas(0xffe14d), 0.29, 1.0, s * 0.11, 3).rotateZ(-Math.PI / 2));
     g.add(box(0.02, 0.06, 0.26, bas(0xffe14d), 0.3, 0.84, 0));
     arm(lam(0x3a2866), () => ball(0.085, lam(0x2f7a3a)));
+  } else if (id === 'squeak') {   // the rat from A Rat's Life: brown fur, pink ears, nose and tail
+    const fur = lam(0x8a6a4f), pink = lam(0xf2a0a8);
+    torso(fur); g.add(ball(0.12, lam(0xc9a98a), 0.2, 0.28, 0, 8, 6));
+    const hd = ball(0.27, fur, 0, 0.92, 0, 12, 10); hd.scale.set(1.1, 1, 0.95); g.add(hd, cone(0.14, 0.34, fur, 0.3, 0.88, 0, 8).rotateZ(-Math.PI / 2), ball(0.06, pink, 0.5, 0.88, 0, 6, 5));
+    for (const s of [-1, 1]) {
+      const e = ball(0.17, fur, -0.04, 1.18, s * 0.2, 8, 6); e.scale.z = 0.45; const ei = ball(0.12, pink, 0.0, 1.18, s * 0.21, 8, 6); ei.scale.z = 0.4; g.add(e, ei);
+      for (const k of [-1, 0, 1]) { const w = cyl(0.006, 0.006, 0.34, lam(0xe8e8e8), 0.4, 0.86 + k * 0.035, s * 0.14, 3); w.rotation.x = Math.PI / 2; w.rotation.z = k * 0.14; w.rotation.y = s * 0.3; g.add(w); }
+    }
+    eyes(0.2, 0.99, 0.12, 0.05, 0x12091f, 0xffffff);
+    for (let i = 0; i < 5; i++) { const a = i / 4; g.add(ball(0.045 - a * 0.015, pink, -0.3 - a * 0.14, 0.3 + a * 0.2, Math.sin(a * 5) * 0.07, 5, 4)); }
+    arm(fur, () => ball(0.08, pink));
+  } else if (id === 'pounce') {   // the cat from A Rat's Life: ginger fur, cream muzzle, green eyes
+    const fur = lam(0xe08a2e), cream = lam(0xfff2dd);
+    torso(fur); g.add(ball(0.13, cream, 0.2, 0.3, 0, 8, 6));
+    g.add(ball(0.29, fur, 0, 0.92, 0, 12, 10), ball(0.14, cream, 0.24, 0.84, 0, 8, 6), ball(0.045, bas(0xff8fa3), 0.36, 0.89, 0, 6, 5));
+    for (const s of [-1, 1]) {
+      const e = cone(0.11, 0.22, fur, -0.02, 1.2, s * 0.17, 4); e.rotation.x = s * 0.3; g.add(e, cone(0.06, 0.12, lam(0xffb3b8), 0.02, 1.17, s * 0.17, 4).rotateX(s * 0.3));
+      for (const k of [0, 1]) { const w = cyl(0.006, 0.006, 0.3, lam(0xf4f4f4), 0.34, 0.84 - k * 0.03, s * 0.12, 3); w.rotation.x = Math.PI / 2; w.rotation.y = s * 0.35; g.add(w); }
+    }
+    for (const z of [-0.07, 0, 0.07]) g.add(box(0.02, 0.1, 0.04, lam(0xb8651a), 0.24, 1.14, z));
+    eyes(0.24, 0.99, 0.11, 0.075, 0x9dff5a, 0x12091f);
+    const tl = cyl(0.045, 0.06, 0.62, fur, -0.36, 0.62, 0, 6); tl.rotation.z = 0.5; g.add(tl, ball(0.06, cream, -0.5, 0.92, 0, 6, 5));
+    arm(fur, () => ball(0.09, cream));
+  } else if (['sprout', 'zip', 'rex', 'pip'].includes(id)) {   // Stomp House heroes: a coloured blob with big eyes and one accessory each
+    const H = { sprout: [0x4fd16a, 0x24803b], zip: [0x4aa8ff, 0x1f5fae], rex: [0xff5a5a, 0xa82a2a], pip: [0xffd23f, 0xb88a00] }[id], body = lam(H[0]), dk = lam(H[1]);
+    const b = ball(0.37, body, 0, 0.62, 0, 14, 10); b.scale.set(1, 1.18, 1); g.add(b, ball(0.18, lam(0xffffff, { emissive: 0x555555, transparent: true, opacity: 0.35 }), 0.25, 0.46, 0, 8, 6));
+    eyes(0.3, 0.74, 0.14, 0.1);
+    const sm = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 5, 10, Math.PI), bas(0x1b1030)); sm.position.set(0.35, 0.55, 0); sm.rotation.set(0, Math.PI / 2, Math.PI); g.add(sm);
+    if (id === 'sprout') { g.add(cyl(0.02, 0.025, 0.22, dk, 0, 1.16, 0, 5)); const l1 = ball(0.14, lam(0x7dff8a, { emissive: 0x1d5a2a }), 0.1, 1.3, 0.06, 8, 6), l2 = ball(0.1, lam(0x7dff8a, { emissive: 0x1d5a2a }), -0.06, 1.28, -0.06, 8, 6); l1.scale.set(1.6, 0.35, 0.9); l2.scale.set(1.5, 0.35, 0.9); l1.rotation.z = 0.35; l2.rotation.z = -0.3; g.add(l1, l2); }
+    else if (id === 'zip') g.add(cyl(0.02, 0.02, 0.3, dk, 0, 1.24, 0, 5), ball(0.07, bas(0xff5a5a), 0, 1.42, 0, 6, 5));
+    else if (id === 'rex') for (const [z, h] of [[-0.16, 0.2], [0, 0.3], [0.16, 0.2]]) g.add(cone(0.1, h, lam(0xffb347, { emissive: 0x5a3000 }), 0, 1.15 + h / 2 - 0.04, z, 4));
+    else { g.add(cyl(0.3, 0.33, 0.1, dk, 0, 1.12, 0, 12), cyl(0.02, 0.02, 0.16, dk, 0, 1.25, 0, 4), box(0.04, 0.012, 0.34, lam(0x4aa8ff, { emissive: 0x16508a }), 0, 1.34, 0), box(0.34, 0.012, 0.04, lam(0x4aa8ff, { emissive: 0x16508a }), 0, 1.34, 0), ball(0.035, bas(0xff5a5a), 0, 1.34, 0, 5, 4)); }
+    arm(dk, () => ball(0.08, body), 0.5, 0.34, 0.3, 0.07);
   } else {   // bones, the ride boss
     torso(lam(0x18111f), 0.22, 0.5); for (let i = 0; i < 4; i++) g.add(box(0.03, 0.045, 0.34 - i * 0.03, lam(0xf2efe6), 0.2, 0.56 - i * 0.1, 0));
     g.add(ball(0.26, lam(0xf2efe6), 0, 0.94, 0, 10, 8), box(0.18, 0.12, 0.22, lam(0xf2efe6), 0.12, 0.76, 0)); eyes(0.22, 0.97, 0.1, 0.08, 0x12091f, 0x5dff8f);
@@ -697,14 +730,54 @@ const PROPS = {
   grave: { em: '🪦', make() { const g = new THREE.Group(), m = lam(0x8f8fa3); g.add(box(1.2, 1.3, 0.32, m, 0, 0.65, 0), cyl(0.6, 0.6, 0.32, m, 0, 1.3, 0, 10).rotateX(Math.PI / 2)); return g; } },
   balloons: { em: '🎈', make() { const g = new THREE.Group(); [[0xff5d9a, -0.5, 4.2], [0x4fd6ff, 0.5, 4.6], [0xffd23e, 0, 5.2]].forEach(([c, x, y]) => { const b = ball(0.55, lam(c, { emissive: 0x222222 }), x, y, 0, 8, 6); b.scale.y = 1.2; g.add(b, cyl(0.02, 0.02, y, bas(0xffffff), x * 0.5, y / 2, 0, 3)); }); return g; } },
   flag: { em: '🚩', make() { const g = new THREE.Group(); g.add(cyl(0.09, 0.09, 6, lam(0xd7dde3), 0, 3, 0, 6), box(2, 1.2, 0.06, bas(0xff5d9a), 1.05, 5.3, 0)); return g; } },
+  // Buildings are far bigger than a pumpkin, so each has a blocking radius `r` (metres) that keeps it off the track and the station.
+  haunted: { em: '🏚️', r: 5.5, make() {
+    const g = new THREE.Group(), wall = lam(0x5a468f, { emissive: 0x24164a }), roof = lam(0x2a1a52, { emissive: 0x0e0820 }), win = bas(0xffe23e);
+    g.add(box(8, 5.5, 6, wall, 0, 2.75, 0), box(5, 8, 5, wall, -1.5, 4, -0.5), cone(4.2, 3.4, roof, -1.5, 9.7, -0.5, 4).rotateY(Math.PI / 4), box(8.8, 0.6, 6.8, roof, 0, 5.6, 0), cyl(0.5, 0.5, 3, roof, 2.6, 6.8, 1.2, 6), box(1.4, 2.6, 0.2, lam(0x120a28), 2, 1.3, 3.05));
+    for (const [x, y] of [[-2.6, 3.6], [0.2, 3.6], [-1.5, 7.2]]) g.add(box(1, 1.3, 0.2, win, x, y, 3.05));
+    g.add(cone(0.9, 2.6, lam(0x1d5a3c), 4.6, 1.3, 2.6, 6), cone(0.7, 2.2, lam(0x1d5a3c), -4.8, 1.1, 2.8, 6));
+    const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xffe23e, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.55 })); gl.scale.set(9, 6, 1); gl.position.set(-0.8, 4, 3.4); g.add(gl); return g; } },
+  booth: { em: '🎫', r: 2.8, make() {
+    const g = new THREE.Group(), red = lam(0xd6352b, { emissive: 0x3a0b08 }), cream = lam(0xfbe7c6, { emissive: 0x2a2010 });
+    g.add(box(3.4, 3, 3, red, 0, 1.5, 0), box(3.9, 0.35, 3.5, cream, 0, 3.15, 0), cone(2.5, 1.2, cream, 0, 3.9, 0, 4).rotateY(Math.PI / 4), box(1.8, 1.1, 0.15, bas(0xffe23e), 0, 1.9, 1.55), box(2.2, 0.2, 0.7, cream, 0, 1.25, 1.75));
+    const s = label('TICKETS', { size: 0.8, color: '#ffe23e', edge: '#d6352b' }); s.position.set(0, 4.9, 0); g.add(s); return g; } },
+  snack: { em: '🍿', r: 4.4, make() {
+    const g = new THREE.Group(), a = lam(0xff5d9a, { emissive: 0x3a0f22 }), w = lam(0xffffff, { emissive: 0x333333 });
+    g.add(box(4, 2.6, 3, lam(0x5a3a22), 0, 1.3, 0), box(4.6, 0.3, 3.8, w, 0, 2.9, 0.2));
+    for (let i = 0; i < 5; i++) g.add(box(0.9, 0.32, 3.9, i % 2 ? w : a, -1.8 + i * 0.9, 3.15, 0.2).rotateX(-0.1));
+    g.add(cyl(0.9, 0.7, 1.2, w, 3.3, 0.6, 1.4, 8), cyl(0.9, 0.9, 0.2, a, 3.3, 1.3, 1.4, 8)); for (let i = 0; i < 6; i++) g.add(ball(0.32, bas(0xfff4c2), 3.3 + Math.cos(i * 1.05) * 0.4, 1.7 + (i % 2) * 0.2, 1.4 + Math.sin(i * 1.05) * 0.4, 5, 4));
+    g.add(box(2.6, 1.1, 0.12, bas(0xffe23e), -0.2, 1.7, 1.55)); return g; } },
+  clock: { em: '🕰️', r: 3.4, make() {
+    const g = new THREE.Group(), brick = lam(0x7a4a3a, { emissive: 0x1a0c08 }), roof = lam(0x1d5a3c), face = bas(0xfff2cf);
+    g.add(box(4.4, 9, 4.4, brick, 0, 4.5, 0), box(5.2, 0.5, 5.2, lam(0x5a3326), 0, 9.2, 0), box(4.8, 4.6, 4.8, brick, 0, 11.6, 0), cone(3.8, 4.4, roof, 0, 16.1, 0, 4).rotateY(Math.PI / 4));
+    for (const [rx, rz, ry] of [[0, 2.45, 0], [2.45, 0, Math.PI / 2], [0, -2.45, Math.PI], [-2.45, 0, -Math.PI / 2]]) {
+      const f = new THREE.Group(), d = cyl(1.7, 1.7, 0.2, face, 0, 0, 0, 16); d.rotation.x = Math.PI / 2;
+      f.add(d, box(0.14, 1.2, 0.1, bas(0x12091f), 0, 0.5, 0.15), box(0.1, 0.9, 0.1, bas(0x12091f), 0.4, 0.2, 0.15).rotateZ(-1.1)); f.position.set(rx, 11.8, rz); f.rotation.y = ry; g.add(f);
+    }
+    g.add(box(1.2, 2.4, 0.2, lam(0x2b1a10), 0, 1.2, 2.25)); return g; } },
+  trainstation: { em: '🚉', r: 6.4, make() {
+    const g = new THREE.Group(), wall = lam(0xe8d9b5, { emissive: 0x2a2418 }), roof = lam(0x2b4fa8, { emissive: 0x0a1230 }), trim = lam(0x7a4a3a);
+    g.add(box(11, 3.6, 5, wall, 0, 1.8, 0), box(12, 0.5, 6.2, roof, 0, 3.9, 0), box(12.6, 0.3, 3, roof, 0, 3.4, 4.3), box(4, 2.4, 3.2, wall, 0, 4.9, 0), cone(3.2, 1.8, roof, 0, 7, 0, 4).rotateY(Math.PI / 4), cyl(0.15, 0.15, 3.4, trim, -5.6, 1.7, 4.8, 5), cyl(0.15, 0.15, 3.4, trim, 5.6, 1.7, 4.8, 5));
+    for (const x of [-4, -2, 2, 4]) g.add(box(1.1, 1.5, 0.2, bas(0xffe23e), x, 2, 2.55));
+    g.add(box(1.4, 2.2, 0.2, lam(0x2b1a10), 0, 1.1, 2.55), box(11.6, 0.12, 0.3, lam(0x5a5a66), 0, 0.12, 5.2), box(11.6, 0.12, 0.3, lam(0x5a5a66), 0, 0.12, 6.0));
+    const s = label('STATION', { size: 1.1, color: '#5dff8f', edge: '#2b4fa8' }); s.position.set(0, 8.9, 0); g.add(s); return g; } },
 };
+// Can this decoration go here? Small ones have no rules. A building has to clear every track cell and the station.
+function propBlocked(type, x, z) {
+  const r = PROPS[type].r; if (!r) return null;
+  const c0 = C.cellCenter(C.START.x, C.START.z, 0), pad = r + 6;
+  if (Math.abs(x - c0.x) < pad + U / 2 && Math.abs(z - c0.z) < pad + 4.3) return 'That’s on the track.';
+  const cell = (v, n) => Math.floor(v / U + n / 2);
+  for (let cx = cell(x - r, GX); cx <= cell(x + r, GX); cx++) for (let cz = cell(z - r, GZ); cz <= cell(z + r, GZ); cz++) if (B.lay.occ.has(cx + ',' + cz)) return 'That’s on the track.';
+  return null;
+}
 const MAX_PROPS = 60, propsG = new THREE.Group(); scene.add(propsG);
 let propsKey = '';
 function drawProps() {
   const list = B && !B.job ? slots()[save.slot].props || [] : [], key = JSON.stringify(list);
   if (key === propsKey) return; propsKey = key;
   for (const ch of [...propsG.children]) { propsG.remove(ch); ch.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
-  for (const p of list) if (PROPS[p.t]) { const m = PROPS[p.t].make(); m.position.x = p.x; m.position.z = p.z; m.rotation.y = (p.x * 7 + p.z * 13) % 6.28; m.userData.p = p; propsG.add(m); }
+  for (const p of list) if (PROPS[p.t]) { const m = PROPS[p.t].make(); m.position.x = p.x; m.position.z = p.z; m.rotation.y = PROPS[p.t].r ? (Math.abs(p.x + p.z) / 2 % 4 | 0) * Math.PI / 2 : (p.x * 7 + p.z * 13) % 6.28; m.userData.p = p; propsG.add(m); }
 }
 const _ray = new THREE.Raycaster(), _floor = new THREE.Plane(V3(0, 1, 0), 0), _hit = V3();
 // click the ground with a decoration picked: puts one down, or takes away the one that's there
@@ -718,6 +791,8 @@ function clickProp(e) {
   if (!_ray.ray.intersectPlane(_floor, _hit)) return;
   const x = Math.round(_hit.x / 2) * 2, z = Math.round(_hit.z / 2) * 2;
   if (Math.abs(x) > GX * U / 2 + 24 || Math.abs(z) > GZ * U / 2 + 24) { AU.buzz(); toast('That’s too far from the park.'); return; }
+  const why = propBlocked(B.prop, x, z); if (why) { AU.buzz(); toast(why); return; }
+  const big = PROPS[B.prop].r; if (big && list.some(p => Math.hypot(p.x - x, p.z - z) < big + (PROPS[p.t] ? PROPS[p.t].r || 1.5 : 0))) { AU.buzz(); toast('Something is already there.'); return; }
   const near = list.findIndex(p => Math.hypot(p.x - x, p.z - z) < 2.5);
   if (near >= 0) { list.splice(near, 1); AU.undo(); }
   else if (list.length >= MAX_PROPS) { AU.buzz(); toast('That’s all ' + MAX_PROPS + ' decorations. Click one to take it away.'); return; }
@@ -1151,7 +1226,7 @@ requestAnimationFrame(frame);
 if (DEBUG) {
   let fake = 0;
   window.__sl = {
-    C, get screen() { return screen; }, get B() { return B; }, get ride() { return ride; }, get save() { return save; }, get me() { return me; },
+    C, get screen() { return screen; }, get B() { return B; }, get train() { return train; }, propBlocked, get ride() { return ride; }, get save() { return save; }, get me() { return me; },
     setSeq: s => setSeq(typeof s === 'string' ? C.parseSeq(s) : s), camera, orb,
     pump(ms) { for (let i = 0; i < ms / 16; i++) { fake += 0.016; tick(0.016, fake); } },
     errors: [],

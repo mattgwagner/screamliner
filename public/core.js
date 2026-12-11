@@ -408,6 +408,8 @@ export const RIDERS = [
   { id: 'boo', name: 'Boo', stars: 3 }, { id: 'rummage', name: 'Rummage', stars: 6 }, { id: 'clonk', name: 'Clonk', stars: 9 },
   { id: 'clanky', name: 'Clanky', stars: 13 }, { id: 'snipper', name: 'Snipper', stars: 17 }, { id: 'jack', name: 'Jack', stars: 22 },
   { id: 'bones', name: 'Boss Bones', stars: 30 },
+  { id: 'squeak', name: 'Squeak', stars: 33 }, { id: 'pounce', name: 'Pounce', stars: 35 }, { id: 'sprout', name: 'Sprout', stars: 38 },
+  { id: 'zip', name: 'Zip', stars: 41 }, { id: 'rex', name: 'Rex', stars: 44 }, { id: 'pip', name: 'Pip', stars: 47 },
 ];
 export const PAINTS = [
   { id: 'slime', name: 'Slime', stars: 0, c: 0x35d46a }, { id: 'grape', name: 'Grape', stars: 2, c: 0x8a4dff }, { id: 'pumpkin', name: 'Pumpkin', stars: 5, c: 0xff7a1a },

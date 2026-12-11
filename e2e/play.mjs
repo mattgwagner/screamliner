@@ -85,6 +85,31 @@ async function run(w, h, tag, full) {
     say(await page.evaluate(() => (window.__sl.save.tracks[window.__sl.save.slot].props || []).length === 1), `${tag} a click on the ground puts a decoration down`);
     await page.mouse.click(1250, 420);
     say(await page.evaluate(() => window.__sl.save.tracks[window.__sl.save.slot].props.length === 0), `${tag} a second click takes it away`);
+    // buildings: they go down on open ground, a click takes them away, and the track and the station are off limits
+    const spot = (x, z) => page.evaluate(([x, z]) => { const v = window.__sl.C.cellCenter(0, 0, 0).set(x, 0, z).project(window.__sl.camera); return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }, [x, z]);
+    const nProps = () => page.evaluate(() => (window.__sl.save.tracks[window.__sl.save.slot].props || []).length);
+    const tip = await page.evaluate(() => { const c = window.__sl.B.lay.pieces.at(-1).cells[0], v = window.__sl.C.cellCenter(c[0], c[1], 0); return { x: v.x, z: v.z }; });
+    const stn = await page.evaluate(() => { const v = window.__sl.C.cellCenter(window.__sl.C.START.x, window.__sl.C.START.z, 0); return { x: v.x, z: v.z + 8 }; });
+    await page.waitForTimeout(2500);   // the camera eases toward the new track tip, and a click only lands where it was aimed once it stops
+    for (const b of ["haunted", "booth", "snack", "clock", "trainstation"]) {
+      await page.click(`[data-prop="${b}"]`);
+      await page.evaluate(() => { document.querySelector('#toast').textContent = ''; }); const q = await spot(tip.x, tip.z); await page.mouse.click(q.x, q.y); await page.waitForTimeout(150);
+      say(await nProps() === 0 && /on the track/.test(await page.textContent("#toast")), `${tag} a ${b} on the track is refused ("${(await page.textContent("#toast")).trim()}")`);
+      say(await page.evaluate(([b, x, z]) => !!window.__sl.propBlocked(b, x, z), [b, stn.x, stn.z]) && await page.evaluate(([b, x, z]) => !window.__sl.propBlocked(b, x, z), [b, 30, -25]), `${tag} a ${b} next to the station is refused, open ground is not`);
+    }
+    for (const [b, x, z] of [["haunted", 30, -25], ["booth", 44, -25], ["snack", 18, -25], ["clock", 6, -25], ["trainstation", 52, -40]]) {
+      await page.click(`[data-prop="${b}"]`); const q = await spot(x, z); await page.mouse.click(q.x, q.y);
+      say(await page.evaluate(t => (window.__sl.save.tracks[window.__sl.save.slot].props || []).some(p => p.t === t), b), `${tag} a ${b} goes down on open ground`);
+    }
+    await shot("16b3-buildings"); await inside("free build with buildings");
+    await page.waitForTimeout(1500); const q0 = await spot(30, -25); await page.mouse.click(q0.x, q0.y);
+    say(await nProps() === 4, `${tag} clicking a building takes it away (${await nProps()} left)`);
+    for (const t of ["booth", "snack", "clock", "trainstation"]) {   // aim again if the camera was still easing when the click landed
+      const p = await page.evaluate(t => window.__sl.save.tracks[window.__sl.save.slot].props.find(p => p.t === t), t), had = await nProps();
+      if (!p) continue;
+      for (let k = 0; k < 3 && await nProps() === had; k++) { await page.waitForTimeout(400); const q = await spot(p.x, p.z); await page.mouse.click(q.x, q.y); await page.waitForTimeout(200); }
+    }
+    say(await nProps() === 0, `${tag} every building comes away again`);
     await page.click('[data-prop="balloons"]'); for (const [x, y] of [[1250, 420], [1350, 520], [1150, 600], [1450, 380]]) await page.mouse.click(x, y);
     await page.click("#parkSea"); await page.waitForTimeout(500); await shot("16c5-sea-build"); await inside("free build under the sea");
     await page.click("#rideBtn"); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c6-sea-flop");
@@ -108,8 +133,40 @@ async function run(w, h, tag, full) {
   say(!errors.length, `${tag} no console errors ${errors.slice(0, 3).join(" | ")}`);
   await page.close();
 }
+// the last six riders unlock at 33 to 47 stars: the crew picker shows them locked, then open, and they sit in the train and ride
+async function riders(w, h, tag) {
+  const page = await browser.newPage({ viewport: { width: w, height: h } }), errors = [];
+  page.on("console", m => { if (m.type() === "error") errors.push(m.text()); }); page.on("pageerror", e => errors.push(String(e)));
+  const shot = n => page.screenshot({ path: `${shots}${tag}-${n}.png` });
+  const seed = n => page.evaluate(n => { const sv = window.__sl.save, js = window.__sl.C.JOBS; sv.stars = {}; let left = n; for (const j of js) { const k = Math.min(3, left); left -= k; if (k) sv.stars[j.id] = { done: k > 0 ? 1 : 0, bonus: k > 1 ? 1 : 0, called: k > 2 ? 1 : 0 }; } }, n);
+  await page.goto(srv.url + "?test"); await page.evaluate(() => localStorage.clear()); await page.reload();
+  await page.waitForFunction(() => window.__sl && window.__sl.screen === "title");
+  await page.click("#playBtn"); await page.fill("#whoName", "Tester"); await page.click("#whoAddBtn"); await page.waitForFunction(() => window.__sl.screen === "menu");
+  await seed(32); await page.click("#crewCard");
+  say(await page.locator("#crewGrid .card").count() === 16, `${tag} the crew picker lists 16 riders`);
+  say(/33 stars/.test(await page.locator('#crewGrid .card:has-text("Squeak")').textContent()) && await page.locator('#crewGrid .card.locked').count() === 6, `${tag} at 32 stars the six new riders are locked`);
+  await page.click("#crewDone"); await seed(33); await page.click("#crewCard");
+  say(await page.locator('#crewGrid .card.locked').count() === 5, `${tag} 33 stars opens the first new rider`);
+  await page.click("#crewDone"); await seed(48); await page.click("#crewCard"); await page.waitForTimeout(300);
+  say(await page.locator('#crewGrid .card.locked').count() === 0, `${tag} 48 stars opens every rider`);
+  for (const n of ["Squeak", "Pounce", "Sprout", "Zip", "Rex", "Pip"]) { await page.locator(`#crewGrid .card:has-text("${n}")`).click(); }
+  await page.locator('#crewGrid .card.sel').first().waitFor(); await shot("20-crew-new");
+  const ids = await page.evaluate(() => window.__sl.save.crew.join(","));
+  say(/squeak/.test(ids) && /pip/.test(ids) && ids.split(",").length === 6, `${tag} new riders join the crew (${ids})`);
+  await page.click("#crewDone"); await page.click("#freeCard"); await page.evaluate(() => window.__sl.setSeq("liftx3 st dn2x3 up"));
+  say(await page.evaluate(() => window.__sl.train.riders.length === 6 && window.__sl.train.riders.every(r => r.children.length > 3) && ["squeak", "pounce", "sprout", "zip", "rex", "pip"].every(i => window.__sl.train.riders.some(r => r.userData.id === i))), `${tag} the new riders sit in the train`);
+  await page.waitForTimeout(600); await shot("20b-free-tray");
+  const off = await page.evaluate(() => [...document.querySelectorAll("#sBuild button")].filter(b => b.offsetParent && (() => { const r = b.getBoundingClientRect(); return r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight; })()).map(b => b.id || b.dataset.prop));
+  say(!off.length && await page.locator("[data-prop]").count() === 12, `${tag} free build tray: 12 decorations, every button inside the window ${off.join(", ")}`);
+  await page.click("#rideBtn"); await page.waitForTimeout(900); await shot("21-ride-seat-new"); await page.click("#viewBtn"); await page.waitForTimeout(700); await shot("22-ride-chase-new");
+  await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("23-flop-new");
+  say(/FLOP/.test(await page.textContent("#result h2")), `${tag} a ride with the new riders finishes`);
+  say(!errors.length, `${tag} no console errors ${errors.slice(0, 3).join(" | ")}`);
+  await page.close();
+}
 await run(1920, 1080, "hd", true);
 await run(1366, 768, "sm", false);
+await riders(1366, 768, "sm");
 await browser.close(); srv.close();
 if (bad) { console.error(bad + " failed"); process.exit(1); }
 console.log("play gate ok");
