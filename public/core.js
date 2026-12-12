@@ -380,7 +380,30 @@ export const JOBS = [
     req: { home: 1, chase: 1, minScreams: 8, maxCost: 1000 }, bonus: { minScreams: 10 }, tip: 'Every slow spot lets it catch up. A Rocket up a hill is much faster than a chain.' },
   { id: 'deep', title: 'Deep Sea Loop', who: 'snipper', park: 'sea', say: 'Welcome to MY house, the bottom of the sea. Take me through a loop down here and bring me home.', pieces: ALL,
     req: { home: 1, minLoops: 1, maxCost: 900 }, bonus: { minScreams: 8 }, tip: 'Water pushes back much harder than air. A 60 ft drop makes 42 mph up top and only 23 mph down here. The loop needs more than that.' },
+  { id: 'exact', title: 'Exact Change', who: 'sprocket', say: 'BEEP. I count every dollar. Build me a ride home that costs EXACTLY $500. Not $490. Not $510.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun', 'loop', 'boost'],
+    req: { home: 1, exactCost: 500 }, bonus: { minLoops: 1 }, tip: 'Add it up as you go. A Boo Tunnel costs $40 more than a Straight, and a Rocket costs $50 more. Swap one in to climb to the number.' },
+  { id: 'trio', title: 'Triple Trouble', who: 'widget', say: 'WHEEE! All three in ONE ride: a Loop, a Twister and a Fire Jump. Then home!', pieces: ALL,
+    req: { home: 1, minLoops: 1, minCorks: 1, minJumps: 1, maxCost: 700 }, bonus: { maxCost: 500 }, tip: 'Each of those is two squares long, so put some on the way out and some on the way back. Do the Fire Jump while the train is still fast.' },
+  { id: 'moonloop', title: 'Loop-de-Moon', who: 'squeak', park: 'moon', say: 'No chain. No hill. I still want a loop, and I want to come home.', pieces: [...BASIC, 'loop'],
+    req: { home: 1, minLoops: 1, maxCost: 300 }, bonus: { minLoops: 2 }, tip: 'Climbing is easy when gravity is weak. On the Moon the push out of the station is enough to get around a 30 ft loop!' },
+  { id: 'moonjump', title: 'Crater Jump', who: 'rex', park: 'moon', say: 'RAWR! Jump the fire on the Moon. And land it!', pieces: ALL,
+    req: { home: 1, minJumps: 1, maxCost: 400 }, bonus: { minJumps: 2 }, tip: 'A Fire Jump needs 22 mph. On the Moon even an 80 ft drop only makes 21 mph. What goes 35 mph anywhere?' },
+  { id: 'moonwalk', title: 'Moon Walk', who: 'zip', park: 'moon', say: 'Slow and floaty, please. A ride home that lasts 45 seconds, and I have $500.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun', 'loop'],
+    req: { home: 1, minTime: 45, maxCost: 500 }, bonus: { minTime: 50 }, tip: 'A 20 ft drop is only about 15 mph up here. Take the long way around the park and the seconds add up.' },
+  { id: 'seasprint', title: 'Torpedo', who: 'pounce', park: 'sea', say: 'Fast like a fish! 30 mph, 40 ft up, and home again.', pieces: ALL,
+    req: { home: 1, minMph: 30, minFt: 40, maxCost: 400 }, bonus: { minScreams: 6 }, tip: 'Down here even an 80 ft drop only makes 24 mph. A Rocket is 35 mph anywhere.' },
+  { id: 'seahills', title: 'Sea Bumps', who: 'sprout', park: 'sea', say: 'Take me 60 ft up, then over two hills, then home. No Rockets, they scare the fish.', pieces: [...BASIC, 'lift', 'up', 'dn', 'dn2', 'tun'],
+    req: { home: 1, minFt: 60, minHills: 2, maxCost: 500 }, bonus: { maxCost: 350 }, tip: 'Water eats speed. After a 60 ft drop, the next hill can only be 20 ft tall down here.' },
+  { id: 'seawhirl', title: 'Whirlpool', who: 'pip', park: 'sea', say: 'Spin me twice and make it LOUD! Two Twisters and 9 screams.', pieces: ALL,
+    req: { home: 1, minCorks: 2, minScreams: 9, maxCost: 600 }, bonus: { minScreams: 10 }, tip: 'Speed screams are hard to get in water. Twisters, Rockets and Boo Tunnels still count the same.' },
 ];
+// The office shows one tab of jobs per park. Inside a tab each job opens when the one before it is done; the Moon and Deep Sea tabs start after a fairground job.
+export const TABS = [{ id: 'haunt', name: 'Fairground', em: '👻' }, { id: 'moon', name: 'Moon', em: '🌙' }, { id: 'sea', name: 'Deep Sea', em: '🌊' }];
+const TAB_GATE = { moon: 'leap', sea: 'gauntlet' };
+export const jobTab = job => job.park || 'haunt';
+export const tabJobs = tab => JOBS.filter(j => jobTab(j) === tab);
+// the id of the job that has to be done before this one opens, or null
+export function jobNeeds(job) { const list = tabJobs(jobTab(job)), i = list.indexOf(job); return i > 0 ? list[i - 1].id : TAB_GATE[jobTab(job)] || null; }
 
 // One line per rule. ok is true, false, or null when only a ride can tell.
 export function checkRules(rules, lay, res) {
@@ -399,6 +422,7 @@ export function checkRules(rules, lay, res) {
   if (rules.minScreams) add(rules.minScreams + ' screams or more', R ? R.screams >= rules.minScreams : null, R ? String(R.screams) : '');
   if (rules.maxLifts) add('Only ' + rules.maxLifts + ' Chain Lifts', (lay.count.lift || 0) <= rules.maxLifts, (lay.count.lift || 0) + ' used');
   if (rules.maxCost) add('Costs $' + rules.maxCost + ' or less', lay.cost <= rules.maxCost, '$' + lay.cost);
+  if (rules.exactCost) add('Costs exactly $' + rules.exactCost, lay.cost === rules.exactCost, '$' + lay.cost);
   return out;
 }
 export const allOk = list => list.every(x => x.ok === true);
@@ -410,7 +434,11 @@ export const RIDERS = [
   { id: 'bones', name: 'Boss Bones', stars: 30 },
   { id: 'squeak', name: 'Squeak', stars: 33 }, { id: 'pounce', name: 'Pounce', stars: 35 }, { id: 'sprout', name: 'Sprout', stars: 38 },
   { id: 'zip', name: 'Zip', stars: 41 }, { id: 'rex', name: 'Rex', stars: 44 }, { id: 'pip', name: 'Pip', stars: 47 },
+  { id: 'mitts', name: 'Mitts', stars: 50 }, { id: 'moxie', name: 'Moxie', stars: 53 }, { id: 'gizmo', name: 'Gizmo', stars: 56 },
+  { id: 'sprocket', name: 'Sprocket', stars: 60 }, { id: 'widget', name: 'Widget', stars: 64 },
 ];
+// What the train looks like. Looks and sound only: every train rides the same.
+export const TRAINS = [{ id: 'coaster', name: 'Coaster', em: '🎢' }, { id: 'steam', name: 'Steam Engine', em: '🚂' }, { id: 'xmas', name: 'North Star Express', em: '🎄' }];
 export const PAINTS = [
   { id: 'slime', name: 'Slime', stars: 0, c: 0x35d46a }, { id: 'grape', name: 'Grape', stars: 2, c: 0x8a4dff }, { id: 'pumpkin', name: 'Pumpkin', stars: 5, c: 0xff7a1a },
   { id: 'ice', name: 'Ice', stars: 10, c: 0x4fd6ff }, { id: 'cherry', name: 'Cherry', stars: 15, c: 0xe8314a }, { id: 'gold', name: 'Gold', stars: 24, c: 0xffc93a },

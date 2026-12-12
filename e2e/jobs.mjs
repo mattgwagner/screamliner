@@ -17,6 +17,14 @@ export const SOLVE = {
   gobble: 'boost liftx2 l l dn2x2 stx2 l l',
   gauntlet: 'boost upx4 l l dn2x2 boost loop cork l l st',
   deep: 'liftx4 l l dn2x4 loop tun l l stx2',
+  exact: 'liftx4 l l dn2x4 tun tun l l boost',
+  trio: 'liftx4 l st l dn2x4 loop jump l st l cork st',
+  moonloop: 'st l l loop l l',
+  moonjump: 'boost jump l l stx4 l l',
+  moonwalk: 'stx7 l st l lift st dn2 stx3 lift st dn2 stx3 l st l stx4',
+  seasprint: 'liftx2 l l dn2x2 boost l l',
+  seahills: 'liftx3 stx2 l l dn2x3 upx2 dnx2 l l st',
+  seawhirl: 'boost cork l l boost cork tun l l',
 };
 // answers that also earn each job's bonus star
 export const BONUS = {
@@ -29,6 +37,14 @@ export const BONUS = {
   moonshot: 'liftx3 boost dn2x3 up',
   gauntlet: 'boost upx4 l l dn2x2 boost loop cork l l tun',
   deep: 'liftx2 l l dn2 boost loop dn2 l l stx2',
+  exact: 'liftx3 st l l dn2x3 loop boost l l boost',
+  trio: 'boost cork l l boost loop jump l l st',
+  moonloop: 'stx3 l l loop loop l l',
+  moonjump: 'boost jump l l boost jump st l l',
+  moonwalk: 'stx7 l stx3 l lift st dn2 stx3 lift st dn2 stx3 l stx3 l stx4',
+  seasprint: 'liftx2 l l dn2x2 boost tun l l st',
+  seahills: 'liftx3 st l l dn2x3 up dn st l l st',
+  seawhirl: 'liftx3 st l l dn2x3 boost cork cork tun l l stx4',
 };
 let bad = 0;
 const say = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + msg); };
@@ -67,6 +83,16 @@ if (import.meta.main ?? true) {
     say(a.topMph < 30 && sim('liftx3 st dn2x3 stx2').topMph > 38, 'under the sea a 60 ft drop makes much less speed (' + a.topMph + ' mph)');
     say(w('liftx3 l l dn2x3 loop l l st').outcome === 'stuck' && sim('liftx3 l l dn2x3 loop l l st').outcome === 'home', 'a 60 ft drop makes the loop in air and not in water');
     say(b.flopFt < 80 && C.decodeTrack(C.encodeTrack(['st', 'st'], 'sea')).park === 'sea', 'water stops flying riders fast (' + b.flopFt + ' ft), and a sea coaster keeps its park in the share code'); }
+  { const m = q => C.simulate(C.layout(C.parseSeq(q)), C.PARKS.moon), w = q => C.simulate(C.layout(C.parseSeq(q)), C.PARKS.sea);
+    say(m('st l l loop l l').outcome === 'home' && sim('st l l loop l l').outcome === 'stuck', 'on the Moon the station push gets around a loop, at the fairground it does not');
+    say(m('liftx4 l l dn2x4 jump l l').fell && m('boost jump l l stx4 l l').jumps === 1, 'on the Moon an 80 ft drop is too slow for a Fire Jump and a Rocket is not');
+    say(m('liftx4 l l dn2x4 st').topMph === 21 && m('lift st dn2 stx3').topMph === 15, 'the Moon speeds the tips quote: 80 ft is 21 mph, 20 ft is 15 mph');
+    say(w('liftx4 l l dn2x4 st l l').topMph === 24 && w('liftx4 l l dn2x4 st l l').topMph < 30 && w('liftx2 l l dn2x2 boost l l').topMph >= 30, 'under the sea an 80 ft drop is 24 mph, so 30 mph takes a Rocket');
+    say(w('liftx3 stx3 l l dn2x3 upx3 dnx3 l l st').outcome === 'stuck' && w(SOLVE.seahills).hills === 2, 'under the sea a 30 ft hill after a 60 ft drop gets stuck and a 20 ft one makes it');
+    const ex = C.JOBS.find(j => j.id === 'exact'), over = C.layout(C.parseSeq('liftx4 l l dn2x4 loop tun l l stx2'));
+    say(over.cost === 510 && !C.allOk(C.checkRules(ex.req, over, C.simulate(over))), 'Exact Change turns down a ride home that costs $510');
+    say(C.jobNeeds(C.JOBS[0]) === null && C.jobNeeds(C.JOBS.find(j => j.id === 'moonshot')) === 'leap' && C.jobNeeds(C.JOBS.find(j => j.id === 'deep')) === 'gauntlet' && C.jobNeeds(ex) === 'gauntlet' && C.jobNeeds(C.JOBS.find(j => j.id === 'gobble')) === 'leap' && C.jobNeeds(C.JOBS.find(j => j.id === 'moonloop')) === 'moonshot', 'each job opens after the one before it in its own park');
+    say(C.TABS.every(t => C.tabJobs(t.id).length && C.tabJobs(t.id).length <= 16) && C.JOBS.every(j => C.RIDERS.some(r => r.id === j.who)), 'no park tab holds more than 16 jobs, and every job is ordered by a real rider'); }
   say(sim('lift dn2 loop st').outcome === 'stuck', 'a 20 ft drop cannot make a 30 ft loop');
   say(sim('liftx2 dn2x2 loop st').outcome === 'fly', 'a 40 ft drop makes the loop');
   say(sim('st l l stx2 l l').outcome === 'home', 'a small flat circuit rolls home on the launch alone');

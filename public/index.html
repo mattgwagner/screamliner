@@ -45,6 +45,11 @@
   #sMenu .head h2 { font-size: 2.6rem; color: var(--g); text-shadow: 0 .2rem 0 #0c5c2c; flex: 1; }
   .pill { background: #0b0620cc; border-radius: 2rem; padding: .5rem 1.1rem; font-size: 1.3rem; pointer-events: auto; }
   #jobGrid { display: grid; grid-template-columns: repeat(8, 1fr); gap: .8rem; }
+  #tabRow { display: flex; align-items: center; gap: 1.2rem; }
+  #jobTabs { display: flex; gap: .6rem; }
+  #jobTabs button { padding: .5rem 1.1rem; font-size: 1.15rem; white-space: nowrap; }
+  #jobTabs small { font-weight: 400; margin-left: .3rem; opacity: .85; }
+  #menuSub { font-size: 1.15rem; }
   .card { position: relative; background: #1d1240ee; border: .16rem solid #ffffff22; border-radius: 1.1rem; padding: .9rem; text-align: center; cursor: pointer; color: var(--ink); box-shadow: 0 .3rem 0 #0b0620; }
   .card:hover { border-color: var(--g); filter: brightness(1.15); }
   .card.locked { opacity: .6; cursor: default; filter: grayscale(.6); }
@@ -73,8 +78,13 @@
   #crewGrid .card.sel { border-color: var(--g); background: #1f4a35ee; }
   #crewGrid .card { padding: .6rem .3rem; }
   #crewGrid .card img { width: 4.6rem; height: 4.6rem; }
-  #paintRow { display: flex; gap: .8rem; margin: .8rem 0 1.2rem; }
-  #paintRow button { flex: 1; }
+  #paintRow { display: flex; gap: .8rem; margin: .5rem 0 1rem; }
+  #paintRow button, #trainRow button { flex: 1; }
+  #trainRow { display: flex; gap: .8rem; margin: .5rem 0 .8rem; }
+  #crewSub { display: flex; align-items: center; justify-content: space-between; gap: 1rem; }
+  #crewPager { display: flex; align-items: center; gap: .6rem; }
+  #crewPager button { padding: .3rem .9rem; font-size: 1.1rem; }
+  #trainBtn { font-size: 1.05rem; padding: .5rem .8rem; }
   #paintRow button.sel { outline: .25rem solid #fff; }
 
   .hud .tl { position: absolute; left: 1.2rem; top: 1.2rem; width: 26rem; }
@@ -167,7 +177,7 @@
 
   <div id="sMenu" class="scr dim"><div class="wrap">
     <div class="head"><button id="menuBack">⬅</button><h2>The Ride Office</h2><span class="pill" id="menuWho"></span><span class="pill" id="menuStars"></span></div>
-    <div class="sub" style="font-size:1.2rem">Riders are lining up. Each one wants a different ride. Build it, test it, and earn stars.</div>
+    <div id="tabRow"><div id="jobTabs"></div><div class="sub" id="menuSub"></div></div>
     <div id="jobGrid"></div>
     <div class="low">
       <div class="card" id="freeCard"><div class="em">🛠️🎢</div><div class="t" style="font-size:1.7rem">Free Build</div><div class="who" id="freeNote">Every piece. No budget. Build anything.</div></div>
@@ -179,8 +189,10 @@
 
   <div id="sCrew" class="scr dim"><div class="panel center">
     <h2 style="font-size:2.2rem;color:var(--g)">My Train</h2>
-    <div class="sub">Pick who rides. Earn stars to bring more friends.</div>
+    <div class="sub" id="crewSub"><span>Pick who rides. Earn stars to bring more friends.</span><span id="crewPager"></span></div>
     <div id="crewGrid"></div>
+    <div class="sub">Train</div>
+    <div id="trainRow"></div>
     <div class="sub">Paint</div>
     <div id="paintRow"></div>
     <div style="text-align:right"><button id="crewDone" class="go">Done</button></div>
@@ -192,7 +204,7 @@
     <div id="camBtns"><button id="camL" title="Spin left">⟲</button><button id="camR" title="Spin right">⟳</button><button id="camIn" title="Closer">＋</button><button id="camOut" title="Farther">－</button><button id="camUp" title="Look from above">⤒</button><button id="camDn" title="Look from the side">⤓</button></div>
     <div id="bl"><button id="buildBack">⬅ Office</button><button id="clearBtn" class="warn">🗑 Start over</button><button id="undoBtn">↩ Undo</button></div>
     <div id="palette" class="panel"></div>
-    <div id="br"><button id="rideBtn" class="go big">▶ RIDE</button></div>
+    <div id="br"><button id="trainBtn" title="Change the train"></button><button id="rideBtn" class="go big">▶ RIDE</button></div>
     <div id="toast"></div>
   </div>
 

@@ -17,12 +17,12 @@ const store = {
   del(k) { try { localStorage.removeItem(PFX + k); } catch { } },
 };
 let players = store.get('players', []), me = null, save = null;
-const blank = () => ({ stars: {}, drafts: {}, free: [], crew: ['biscuit', 'crooner', 'bolt'], paint: 'slime', best: { mph: 0, ft: 0, flop: 0, screams: 0 } });
+const blank = () => ({ stars: {}, drafts: {}, free: [], crew: ['biscuit', 'crooner', 'bolt'], paint: 'slime', train: 'coaster', best: { mph: 0, ft: 0, flop: 0, screams: 0 } });
 const persist = () => { if (me) store.set('v1.' + me.id, save); };
 function pickPlayer(p) { me = p; save = { ...blank(), ...store.get('v1.' + p.id, {}) }; store.set('last', p.id); applyCrew(); }
 const starsOf = id => { const s = save.stars[id]; return s ? (s.done ? 1 : 0) + (s.bonus ? 1 : 0) + (s.called ? 1 : 0) : 0; };
 const totalStars = () => C.JOBS.reduce((a, j) => a + starsOf(j.id), 0);
-const jobOpen = i => i === 0 || !!(save.stars[C.JOBS[i - 1].id] || {}).done;
+const jobOpen = job => { const need = C.jobNeeds(job); return !need || !!(save.stars[need] || {}).done; };
 let musicOn = store.get('music', true);
 
 // ---------- sound (all synth, no files) ----------
@@ -63,7 +63,11 @@ const AU = {
   boing() { this.tone(220, 0.3, 'sine', 0.2, 520); },
   whoosh() { this.burst(0.7, 900, 0.35, 'bandpass'); this.tone(200, 0.6, 'sawtooth', 0.08, 900); },
   uhoh() { this.tone(330, 0.25, 'triangle', 0.2); this.tone(247, 0.4, 'triangle', 0.2, null, 0.28); },
-  horn() { this.tone(233, 0.5, 'sawtooth', 0.1); this.tone(311, 0.5, 'sawtooth', 0.1); },
+  horn() {
+    if (train.type === 'steam') { this.tone(622, 0.75, 'square', 0.05); this.tone(740, 0.75, 'square', 0.05); this.tone(932, 0.75, 'triangle', 0.09); this.burst(0.5, 3000, 0.05); }
+    else if (train.type === 'xmas') for (const w of [0, 0.3]) { this.tone(1568, 0.7, 'sine', 0.16, null, w); this.tone(2349, 0.5, 'sine', 0.07, null, w); this.tone(3136, 0.25, 'triangle', 0.04, null, w); }   // a bell: ding-ding
+    else { this.tone(233, 0.5, 'sawtooth', 0.1); this.tone(311, 0.5, 'sawtooth', 0.1); }
+  },
   star(i) { this.tone([660, 880, 1175][i] || 880, 0.35, 'triangle', 0.22); },
   fanfare() { [523, 659, 784, 1047, 1319].forEach((f, i) => this.tone(f, 0.3, 'triangle', 0.2, null, i * 0.11)); },
   joined() { [523, 784, 1047].forEach((f, i) => this.tone(f, 0.2, 'triangle', 0.16, null, i * 0.08)); },
@@ -409,14 +413,39 @@ function makeRider(id) {
     eyes(0.24, 0.99, 0.11, 0.075, 0x9dff5a, 0x12091f);
     const tl = cyl(0.045, 0.06, 0.62, fur, -0.36, 0.62, 0, 6); tl.rotation.z = 0.5; g.add(tl, ball(0.06, cream, -0.5, 0.92, 0, 6, 5));
     arm(fur, () => ball(0.09, cream));
-  } else if (['sprout', 'zip', 'rex', 'pip'].includes(id)) {   // Stomp House heroes: a coloured blob with big eyes and one accessory each
-    const H = { sprout: [0x4fd16a, 0x24803b], zip: [0x4aa8ff, 0x1f5fae], rex: [0xff5a5a, 0xa82a2a], pip: [0xffd23f, 0xb88a00] }[id], body = lam(H[0]), dk = lam(H[1]);
+  } else if (id === 'sprocket') {   // a boxy robot who counts every dollar
+    const st = lam(0x8fa3b8), dk = lam(0x4d5b6e), lit = bas(0x4fd6ff);
+    g.add(box(0.46, 0.5, 0.52, st, 0, 0.3, 0), box(0.02, 0.2, 0.3, dk, 0.24, 0.34, 0), cyl(0.08, 0.08, 0.08, dk, 0, 0.6, 0, 8), box(0.42, 0.36, 0.46, st, 0, 0.84, 0));
+    for (const [z, c] of [[-0.09, 0xff4d5e], [0, 0xffd23e], [0.09, 0x5dff8f]]) g.add(ball(0.03, bas(c), 0.255, 0.38, z, 6, 5));
+    for (const sd of [-1, 1]) g.add(box(0.02, 0.1, 0.12, lit, 0.215, 0.9, sd * 0.11), cyl(0.05, 0.05, 0.06, dk, 0, 0.84, sd * 0.26, 8).rotateX(Math.PI / 2));
+    for (let i = -2; i <= 2; i++) g.add(box(0.02, 0.06, 0.03, bas(0x12091f), 0.215, 0.73, i * 0.05));
+    g.add(cyl(0.012, 0.012, 0.2, dk, 0, 1.12, 0, 4), ball(0.045, bas(0xffd23e), 0, 1.24, 0, 6, 5));
+    arm(dk, () => { const h = new THREE.Group(); h.add(box(0.14, 0.04, 0.12, st, 0.04, 0.05, 0), box(0.14, 0.04, 0.12, st, 0.04, -0.05, 0)); return h; }, 0.5, 0.32, 0.36, 0.05);
+  } else if (id === 'widget') {   // a round one-eyed robot with a spring on its head
+    const or = lam(0xffa62e), dk = lam(0x5a4636);
+    g.add(ball(0.33, or, 0, 0.36, 0, 12, 10), cyl(0.335, 0.335, 0.07, dk, 0, 0.36, 0, 14), cyl(0.1, 0.1, 0.1, dk, 0, 0.7, 0, 8), ball(0.27, lam(0xfff1d6), 0, 0.92, 0, 12, 10));
+    g.add(cyl(0.15, 0.15, 0.08, dk, 0.22, 0.94, 0, 12).rotateZ(Math.PI / 2), ball(0.11, bas(0x5dff8f), 0.25, 0.94, 0, 10, 8), ball(0.05, bas(0x12091f), 0.34, 0.94, 0, 6, 5));
+    for (const sd of [-1, 1]) g.add(cyl(0.06, 0.06, 0.08, or, 0, 0.92, sd * 0.28, 8).rotateX(Math.PI / 2));
+    for (let i = 0; i < 4; i++) g.add(cyl(0.05 - i * 0.006, 0.05 - i * 0.006, 0.02, dk, (i % 2) * 0.02, 1.2 + i * 0.05, 0, 6));
+    g.add(ball(0.055, bas(0xff4d5e), 0.01, 1.42, 0, 6, 5));
+    arm(dk, () => ball(0.085, or), 0.5, 0.34, 0.32, 0.05);
+  } else if (BLOBS[id]) {   // Stomp House heroes: a coloured blob with big eyes and one accessory each
+    const H = BLOBS[id], body = lam(H[0]), dk = lam(H[1]);
     const b = ball(0.37, body, 0, 0.62, 0, 14, 10); b.scale.set(1, 1.18, 1); g.add(b, ball(0.18, lam(0xffffff, { emissive: 0x555555, transparent: true, opacity: 0.35 }), 0.25, 0.46, 0, 8, 6));
     eyes(0.3, 0.74, 0.14, 0.1);
     const sm = new THREE.Mesh(new THREE.TorusGeometry(0.07, 0.014, 5, 10, Math.PI), bas(0x1b1030)); sm.position.set(0.35, 0.55, 0); sm.rotation.set(0, Math.PI / 2, Math.PI); g.add(sm);
     if (id === 'sprout') { g.add(cyl(0.02, 0.025, 0.22, dk, 0, 1.16, 0, 5)); const l1 = ball(0.14, lam(0x7dff8a, { emissive: 0x1d5a2a }), 0.1, 1.3, 0.06, 8, 6), l2 = ball(0.1, lam(0x7dff8a, { emissive: 0x1d5a2a }), -0.06, 1.28, -0.06, 8, 6); l1.scale.set(1.6, 0.35, 0.9); l2.scale.set(1.5, 0.35, 0.9); l1.rotation.z = 0.35; l2.rotation.z = -0.3; g.add(l1, l2); }
     else if (id === 'zip') g.add(cyl(0.02, 0.02, 0.3, dk, 0, 1.24, 0, 5), ball(0.07, bas(0xff5a5a), 0, 1.42, 0, 6, 5));
     else if (id === 'rex') for (const [z, h] of [[-0.16, 0.2], [0, 0.3], [0.16, 0.2]]) g.add(cone(0.1, h, lam(0xffb347, { emissive: 0x5a3000 }), 0, 1.15 + h / 2 - 0.04, z, 4));
+    else if (id === 'mitts') for (const sd of [-1, 1]) {   // cat ears and whiskers
+      g.add(cone(0.11, 0.26, dk, 0, 1.13, sd * 0.19, 4), cone(0.06, 0.14, lam(0xffd9b0), 0.03, 1.11, sd * 0.19, 4));
+      for (const k of [0, 1]) { const w = cyl(0.006, 0.006, 0.26, lam(0x1b1030), 0.36, 0.6 - k * 0.04, sd * 0.2, 3); w.rotation.x = Math.PI / 2; w.rotation.y = sd * 0.3; g.add(w); }
+    }
+    else if (id === 'moxie') g.add(cyl(0.3, 0.33, 0.1, dk, 0, 1.12, 0, 12), ball(0.19, dk, 0, 1.16, 0, 10, 6), ball(0.08, lam(0xffe066, { emissive: 0x5a4a00 }), 0, 1.36, 0, 8, 6));   // beanie with a yellow bobble
+    else if (id === 'gizmo') {   // goggles pushed up on the forehead
+      g.add(cyl(0.215, 0.215, 0.06, lam(0x3a3a44), 0, 1.0, 0, 14));
+      for (const sd of [-1, 1]) g.add(cyl(0.095, 0.095, 0.07, lam(0x6a5a44), 0.2, 1.0, sd * 0.1, 10).rotateZ(Math.PI / 2), cyl(0.065, 0.065, 0.08, bas(0x9ff3ff), 0.21, 1.0, sd * 0.1, 10).rotateZ(Math.PI / 2));
+    }
     else { g.add(cyl(0.3, 0.33, 0.1, dk, 0, 1.12, 0, 12), cyl(0.02, 0.02, 0.16, dk, 0, 1.25, 0, 4), box(0.04, 0.012, 0.34, lam(0x4aa8ff, { emissive: 0x16508a }), 0, 1.34, 0), box(0.34, 0.012, 0.04, lam(0x4aa8ff, { emissive: 0x16508a }), 0, 1.34, 0), ball(0.035, bas(0xff5a5a), 0, 1.34, 0, 5, 4)); }
     arm(dk, () => ball(0.08, body), 0.5, 0.34, 0.3, 0.07);
   } else {   // bones, the ride boss
@@ -430,6 +459,7 @@ function makeRider(id) {
   return g;
 }
 
+const BLOBS = { sprout: [0x4fd16a, 0x24803b], zip: [0x4aa8ff, 0x1f5fae], rex: [0xff5a5a, 0xa82a2a], pip: [0xffd23f, 0xb88a00], mitts: [0xff9a3c, 0xb85a14], moxie: [0xc07bff, 0x7440c0], gizmo: [0x3fd9c4, 0x1a8a7c] };
 // small round pictures of each rider for the screens
 const portraits = {};
 function makePortraits() {
@@ -442,26 +472,74 @@ function makePortraits() {
 }
 
 // ---------- the train ----------
-const train = { cars: [], riders: [], paintMats: [] };
-function buildTrain() {
-  const body = lam(0x35d46a), dark = lam(0x1a1232), chrome = lam(0xcfd6e6);
-  train.paintMats = [body];
+// Three looks for the same train: the coaster car, an old black steam engine and a Christmas night express. Seats, length and physics are the same for all of them.
+const train = { cars: [], riders: [], paintMats: [], type: null };
+function buildTrain(type = 'coaster') {
+  for (const c of train.cars) { scene.remove(c.g); c.g.traverse(o => { if (o.geometry) o.geometry.dispose(); }); }
+  train.cars = []; train.type = type;
+  const steam = type === 'steam', xmas = type === 'xmas', engine = steam || xmas;
+  const paint = lam(0x35d46a, xmas ? { emissive: 0x0a3a1a } : {});   // the paint colour: the whole car, or the stripe on the Christmas train
+  const body = xmas ? lam(0xa3182a, { emissive: 0x2a0508 }) : paint, dark = lam(engine ? 0x17171d : 0x1a1232), chrome = lam(engine ? 0xffc93a : 0xcfd6e6, engine ? { emissive: 0x4a3200 } : {});
+  const boilerMat = xmas ? lam(0x14532d, { emissive: 0x04180c }) : dark, wheelMat = xmas ? chrome : lam(0xc0263a, { emissive: 0x3a0b08 }), snow = lam(0xffffff, { emissive: 0x8a96a8 }), lit = bas(0xffe9a0);
+  const glow = (c, sc, x, y, z, op = 0.8) => { const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: c, blending: THREE.AdditiveBlending, depthWrite: false, opacity: op })); gl.scale.set(sc, sc, 1); gl.position.set(x, y, z); return gl; };
+  const rot = (m, ax, a) => { m.rotation[ax] = a; return m; };
+  train.paintMats = [paint];
   for (let c = 0; c < NCARS; c++) {
     const g = new THREE.Group();
     g.add(box(2.3, 0.5, 1.3, body, 0, 0.5, 0), box(2.3, 0.08, 1.36, dark, 0, 0.22, 0), box(0.12, 0.55, 1.3, body, -1.09, 0.95, 0), box(0.5, 0.3, 1.3, body, 0.9, 0.85, 0), box(1.1, 0.12, 1.1, dark, -0.45, 0.7, 0));
-    const bar = cyl(0.035, 0.035, 1.2, chrome, 0.42, 1.12, 0, 6); bar.rotation.x = Math.PI / 2; g.add(bar);
-    for (const sx of [-0.75, 0.75]) for (const sz of [-0.5, 0.5]) { const w = cyl(0.16, 0.16, 0.1, dark, sx, 0.1, sz, 10); w.rotation.x = Math.PI / 2; g.add(w); }
-    if (c === 0) {   // the grinning front
+    g.add(rot(cyl(0.035, 0.035, 1.2, chrome, 0.42, 1.12, 0, 6), 'x', Math.PI / 2));
+    for (const sx of [-0.75, 0.75]) for (const sz of [-0.5, 0.5]) g.add(rot(cyl(0.16, 0.16, 0.1, dark, sx, 0.1, sz, 10), 'x', Math.PI / 2));
+    if (engine) g.add(box(2.32, 0.07, 1.34, xmas ? paint : chrome, 0, 0.72, 0), box(0.5, 0.1, 0.16, dark, -1.4, 0.3, 0));   // a stripe and a coupler
+    if (xmas) {   // a passenger car: lit windows down both sides, and a snowy roof on the two cars behind the engine
+      for (const sz of [-0.66, 0.66]) for (const x of [-0.75, -0.25, 0.25, 0.75]) g.add(box(0.3, 0.24, 0.03, lit, x, 0.47, sz));
+      g.add(glow(0xffe9a0, 2.6, 0, 0.5, 0.8, 0.3), glow(0xffe9a0, 2.6, 0, 0.5, -0.8, 0.3));
+      if (c > 0) {   // no roof on the front car: it would sit right in the middle of the view from the seat behind it
+        const roof = new THREE.Group(); g.userData.roof = roof; g.add(roof);
+        for (const sx of [-1.08, 1.08]) for (const sz of [-0.6, 0.6]) roof.add(cyl(0.035, 0.035, 1.5, chrome, sx, 1.5, sz, 5));
+        roof.add(box(2.5, 0.1, 1.5, body, 0, 2.28, 0), box(2.36, 0.12, 1.36, snow, 0, 2.38, 0), box(1.7, 0.1, 0.9, snow, -0.1, 2.47, 0));
+      } else g.add(box(0.16, 0.1, 1.34, snow, -1.09, 1.27, 0), box(0.54, 0.08, 1.34, snow, 0.9, 1.04, 0));   // snow on the front car's walls instead
+    }
+    if (c === 0 && engine) {   // the engine: boiler, smokestack, dome, lamp, cowcatcher and big wheels
+      g.add(rot(cyl(0.5, 0.5, 1.5, boilerMat, 1.4, 0.95, 0, 14), 'z', Math.PI / 2));
+      for (const x of [0.75, 1.4, 2.12]) g.add(rot(cyl(0.525, 0.525, 0.07, chrome, x, 0.95, 0, 14), 'z', Math.PI / 2));
+      g.add(cyl(0.2, 0.14, 0.75, dark, 1.75, 1.7, 0, 10), cyl(0.3, 0.2, 0.2, xmas ? body : chrome, 1.75, 2.12, 0, 10), ball(0.2, chrome, 1.15, 1.45, 0, 10, 8));
+      const cow = cone(0.75, 0.8, xmas ? chrome : lam(0xc0263a, { emissive: 0x3a0b08 }), 2.35, 0.3, 0, 4); cow.rotation.z = -Math.PI / 2; cow.scale.set(0.55, 1, 1); g.add(cow);
+      for (const sz of [-0.68, 0.68]) { for (const sx of [0.95, 1.7]) g.add(rot(cyl(0.32, 0.32, 0.08, wheelMat, sx, 0.26, sz, 12), 'x', Math.PI / 2), rot(cyl(0.1, 0.1, 0.1, xmas ? body : chrome, sx, 0.26, sz, 8), 'x', Math.PI / 2)); g.add(box(0.85, 0.06, 0.04, chrome, 1.32, 0.3, sz * 1.08)); }
+      if (xmas) {   // a red face plate with a gold star, one big lamp on top, a bell, and snow along the boiler
+        g.add(rot(cyl(0.46, 0.46, 0.06, body, 2.17, 0.95, 0, 14), 'z', Math.PI / 2), rot(cyl(0.26, 0.26, 0.05, chrome, 2.21, 0.95, 0, 5), 'z', Math.PI / 2), rot(cyl(0.26, 0.26, 0.05, chrome, 2.215, 0.95, 0, 5), 'z', -Math.PI / 2));
+        g.add(box(0.3, 0.3, 0.3, dark, 2.0, 1.62, 0), ball(0.24, bas(0xfff7c0), 2.14, 1.62, 0, 10, 8), glow(0xfff0a0, 3, 2.3, 1.62, 0, 0.75));
+        g.add(box(0.05, 0.3, 0.05, chrome, 0.75, 1.6, 0), ball(0.16, chrome, 0.75, 1.82, 0, 8, 6));
+        const sn = ball(0.42, snow, 1.3, 1.36, 0, 10, 6); sn.scale.set(1.5, 0.3, 0.9); g.add(sn);
+      } else g.add(cyl(0.05, 0.05, 0.3, chrome, 0.8, 1.55, 0, 6), ball(0.15, bas(0xfff7a1), 2.2, 0.95, 0, 8, 6), glow(0xfff0a0, 2, 2.3, 0.95, 0));   // steam: a whistle and a small lamp on the nose
+    } else if (c === 0) {   // the grinning front
       g.add(box(0.5, 0.6, 1.3, body, 1.3, 0.62, 0), box(0.06, 0.2, 0.9, bas(0x12091f), 1.56, 0.5, 0));
       for (let i = -3; i <= 3; i++) g.add(box(0.07, 0.13, 0.09, bas(0xffffff), 1.57, 0.5 + (i % 2 ? 0.035 : -0.035), i * 0.12));
-      for (const s of [-1, 1]) { g.add(ball(0.13, bas(0xfff7a1), 1.54, 0.8, s * 0.36, 8, 6)); const gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xfff0a0, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.8 })); gl.scale.set(1.6, 1.6, 1); gl.position.set(1.62, 0.8, s * 0.36); g.add(gl); }
+      for (const sd of [-1, 1]) g.add(ball(0.13, bas(0xfff7a1), 1.54, 0.8, sd * 0.36, 8, 6), glow(0xfff0a0, 1.6, 1.62, 0.8, sd * 0.36));
     }
+    if (c === NCARS - 1 && xmas) g.add(ball(0.12, bas(0xff3b3b), -1.18, 0.6, 0, 8, 6), glow(0xff3b3b, 1.6, -1.25, 0.6, 0, 0.7));   // a red tail lamp
     scene.add(g); train.cars.push({ g, seats: [V3(-0.42, 0.72, -0.32), V3(-0.42, 0.72, 0.32)] });
   }
 }
+// smoke from the engine's stack: grey for the steam engine, white for the Christmas train
+const puffs = [], _pf = V3();
+let puffT = 0;
+function puff(pos, color, size, rise) {
+  let p = puffs.find(x => x.life <= 0);
+  if (!p) { if (puffs.length >= 24) return; const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, transparent: true, depthWrite: false })); scene.add(sp); p = { s: sp, life: 0 }; puffs.push(p); }
+  p.life = p.max = 1.5; p.size = size; p.rise = rise; p.s.material.color.setHex(color); p.s.position.copy(pos); p.s.visible = true;
+}
+function trainFx(dt) {
+  for (const p of puffs) if (p.life > 0) { p.life -= dt; const k = 1 - p.life / p.max; p.s.position.y += p.rise * dt; p.s.scale.setScalar(p.size * (0.6 + k * 1.9)); p.s.material.opacity = 0.7 * (1 - k); if (p.life <= 0) p.s.visible = false; }
+  if (train.type === 'coaster' || !train.cars.length || (ride && (ride.st.phase === 'fly' || ride.gulp)) || (puffT -= dt) > 0) return;
+  puffT = 0.17; train.cars[0].g.localToWorld(_pf.set(1.75, 2.35, 0)); puff(_pf, train.type === 'xmas' ? 0xffffff : 0xb9bdc9, 1.5, 2.6);
+}
+// the seat view is from inside the second car, so that car's roof comes off while you look out of it
+function seatRoof(on) { const rf = train.cars[1] && train.cars[1].g.userData.roof; if (rf) rf.visible = on; }
+const trainNow = () => C.TRAINS.find(x => x.id === (save && save.train)) || C.TRAINS[0];
 function applyCrew() {
   for (const r of train.riders) r.parent && r.parent.remove(r);
   train.riders = [];
+  if (train.type !== trainNow().id) buildTrain(trainNow().id);
   const crew = (save ? save.crew : ['biscuit', 'crooner', 'bolt']).filter(id => C.RIDERS.some(r => r.id === id));
   const list = crew.length ? crew : ['biscuit'], lead = B && B.job ? B.job.who : null, ids = [];
   if (lead) ids.push(lead);
@@ -588,6 +666,8 @@ function updateWorld(t, dt) {
   if (world.park === 'haunt' && (world.boltT -= dt) <= 0) { world.boltT = 10 + Math.random() * 16; world.flash = 0.42; strike(); if (screen !== 'title') setTimeout(() => AU.thunder(), 500 + Math.random() * 900); }
   const fl = world.flash > 0 && world.park === 'haunt' ? ((world.flash -= dt) > 0.3 || (world.flash < 0.2 && world.flash > 0.06) ? 1 : 0) : 0;
   world.hemi.intensity = 1.25 + fl * 3; if (world.bolt) world.bolt.visible = fl > 0;
+  for (const ch of propsG.children) { const an = PROPS[ch.userData.p.t].anim; if (an) an(ch, t); }
+  trainFx(dt);
   updateFx(dt);
 }
 function strike() {
@@ -632,17 +712,30 @@ function addPlayer() {
   const p = { id: Date.now().toString(36) + Math.floor(Math.random() * 1e4).toString(36), name }; players.push(p); store.set('players', players); $('#whoName').value = ''; pickPlayer(p); persist(); showMenu();
 }
 
-function showMenu() {
-  if (!me) return showWho();
-  B = null; stopRide(); applyCrew(); setPark('haunt'); drawProps(); startDemo();
-  $('#menuWho').textContent = '👤 ' + me.name; $('#menuStars').innerHTML = '<b style="color:var(--gold)">★</b> ' + totalStars() + ' / ' + C.JOBS.length * 3;
-  const grid = $('#jobGrid'); grid.innerHTML = '';
-  C.JOBS.forEach((j, i) => {
-    const open = jobOpen(i), d = document.createElement('div'); d.className = 'card' + (open ? '' : ' locked'); d.dataset.job = j.id;
+// one tab of jobs per park, so no tab is ever more than two rows of cards
+let menuTab = 'haunt';
+function drawJobs() {
+  const tabs = $('#jobTabs'), grid = $('#jobGrid'), list = C.tabJobs(menuTab); tabs.innerHTML = ''; grid.innerHTML = '';
+  for (const tb of C.TABS) {
+    const tj = C.tabJobs(tb.id), got = tj.reduce((a, j) => a + starsOf(j.id), 0), b = document.createElement('button');
+    b.dataset.tab = tb.id; if (tb.id === menuTab) b.className = 'go';
+    b.innerHTML = tb.em + ' ' + esc(tb.name) + ' <small>' + (jobOpen(tj[0]) ? '★ ' + got + ' / ' + tj.length * 3 : '🔒') + '</small>';
+    b.onclick = () => { AU.click(); menuTab = tb.id; drawJobs(); }; tabs.append(b);
+  }
+  const need = C.jobNeeds(list[0]), gate = need && !jobOpen(list[0]) ? C.JOBS.find(j => j.id === need) : null;
+  $('#menuSub').textContent = gate ? 'Finish “' + gate.title + '” at the Fairground to open this park.' : 'Riders are lining up. Each one wants a different ride. Build it, test it, and earn stars.';
+  list.forEach((j, i) => {
+    const open = jobOpen(j), d = document.createElement('div'); d.className = 'card' + (open ? '' : ' locked'); d.dataset.job = j.id;
     d.innerHTML = `<span class="num">${open ? i + 1 : '🔒'}</span><img src="${portraits[j.who]}" alt=""><div class="t">${esc(j.title)}</div><div class="who">for ${esc(C.RIDERS.find(r => r.id === j.who).name)}</div>${starHtml(starsOf(j.id))}`;
     d.onclick = () => { if (!open) { AU.buzz(); return; } AU.click(); openBuild(j); };
     grid.append(d);
   });
+}
+function showMenu() {
+  if (!me) return showWho();
+  B = null; stopRide(); applyCrew(); setPark('haunt'); drawProps(); startDemo();
+  $('#menuWho').textContent = '👤 ' + me.name; $('#menuStars').innerHTML = '<b style="color:var(--gold)">★</b> ' + totalStars() + ' / ' + C.JOBS.length * 3;
+  drawJobs();
   const b = save.best;
   $('#records').innerHTML = `<div class="t" style="font-size:1.4rem;font-weight:700">🏆 My records</div>Fastest: <b>${b.mph} mph</b><br>Highest: <b>${b.ft} ft</b><br>Most screams: <b>${b.screams}</b><br>Longest flop: <b>${b.flop} ft</b>${b.moon ? ` · on the Moon: <b>${b.moon} ft</b>` : ''}`;
   $('#freeNote').textContent = slots().length > 1 ? slots().length + ' coasters saved. Build anything.' : 'Every piece. No budget. Build anything.';
@@ -650,9 +743,19 @@ function showMenu() {
   const un = C.RIDERS.filter(r => totalStars() >= r.stars).length; $('#crewNote').textContent = `${un} of ${C.RIDERS.length} riders unlocked`;
   show('menu');
 }
+let crewPage = 0;
+const CREW_PER = 16;
 function showCrew() {
-  const ts = totalStars(), grid = $('#crewGrid'); grid.innerHTML = '';
-  for (const r of C.RIDERS) {
+  const ts = totalStars(), grid = $('#crewGrid'), pages = Math.ceil(C.RIDERS.length / CREW_PER); grid.innerHTML = '';
+  crewPage = clamp(crewPage, 0, pages - 1);
+  $('#crewPager').innerHTML = pages > 1 ? `<button id="crewPrev"${crewPage ? '' : ' disabled'}>◀</button><span>Page ${crewPage + 1} of ${pages}</span><button id="crewNext"${crewPage < pages - 1 ? '' : ' disabled'}>▶</button>` : '';
+  if (pages > 1) { $('#crewPrev').onclick = () => { AU.click(); crewPage--; showCrew(); }; $('#crewNext').onclick = () => { AU.click(); crewPage++; showCrew(); }; }
+  const tr = $('#trainRow'); tr.innerHTML = '';
+  for (const tn of C.TRAINS) {
+    const b = document.createElement('button'); b.dataset.train = tn.id; b.textContent = tn.em + ' ' + tn.name; if (trainNow().id === tn.id) b.className = 'go';
+    b.onclick = () => { save.train = tn.id; persist(); applyCrew(); AU.horn(); showCrew(); }; tr.append(b);
+  }
+  for (const r of C.RIDERS.slice(crewPage * CREW_PER, (crewPage + 1) * CREW_PER)) {
     const open = ts >= r.stars, d = document.createElement('div'); d.className = 'card' + (open ? '' : ' locked') + (save.crew.includes(r.id) ? ' sel' : '');
     d.innerHTML = `<img src="${portraits[r.id]}" alt=""><div class="t">${esc(r.name)}</div><div class="who">${open ? (save.crew.includes(r.id) ? 'riding' : 'tap to add') : '🔒 ' + r.stars + ' stars'}</div>`;
     d.onclick = () => { if (!open) { AU.buzz(); return; } AU.click(); if (save.crew.includes(r.id)) { if (save.crew.length > 1) save.crew = save.crew.filter(x => x !== r.id); } else { save.crew.push(r.id); if (save.crew.length > 6) save.crew.shift(); } persist(); applyCrew(); showCrew(); };
@@ -761,6 +864,43 @@ const PROPS = {
     for (const x of [-4, -2, 2, 4]) g.add(box(1.1, 1.5, 0.2, bas(0xffe23e), x, 2, 2.55));
     g.add(box(1.4, 2.2, 0.2, lam(0x2b1a10), 0, 1.1, 2.55), box(11.6, 0.12, 0.3, lam(0x5a5a66), 0, 0.12, 5.2), box(11.6, 0.12, 0.3, lam(0x5a5a66), 0, 0.12, 6.0));
     const s = label('STATION', { size: 1.1, color: '#5dff8f', edge: '#2b4fa8' }); s.position.set(0, 8.9, 0); g.add(s); return g; } },
+  // The ones below move: anim(g, t) runs every frame.
+  ticketbot: { em: '🤖', make() {   // a robot that waves a ticket
+    const g = new THREE.Group(), st = lam(0x8fa3b8, { emissive: 0x1a2430 }), dk = lam(0x4d5b6e), arm = new THREE.Group();
+    g.add(cyl(0.5, 0.75, 0.5, dk, 0, 0.25, 0, 8), box(1.3, 1.5, 1, st, 0, 1.3, 0), cyl(0.18, 0.18, 0.2, dk, 0, 2.1, 0, 6), box(1.1, 0.9, 0.9, st, 0, 2.6, 0), box(0.5, 0.5, 0.06, bas(0xffe23e), 0, 1.4, 0.52));
+    for (const sd of [-1, 1]) g.add(box(0.24, 0.24, 0.06, bas(0x4fd6ff), sd * 0.26, 2.7, 0.47));
+    g.add(box(0.5, 0.08, 0.06, bas(0x12091f), 0, 2.35, 0.47), cyl(0.03, 0.03, 0.5, dk, 0, 3.3, 0, 4), ball(0.13, bas(0xff4d5e), 0, 3.6, 0, 6, 5), box(0.2, 1, 0.2, dk, -0.8, 1.4, 0));
+    arm.position.set(0.8, 1.9, 0); arm.add(box(0.2, 1.1, 0.2, dk, 0, 0.55, 0), box(0.55, 0.34, 0.06, bas(0xffe23e), 0, 1.25, 0)); g.add(arm); g.userData.arm = arm; g.scale.setScalar(1.5); return g; },
+    anim(g, t) { g.userData.arm.rotation.z = -0.5 + Math.sin(t * 5 + g.position.x) * 0.5; } },
+  sweepbot: { em: '🧹', make() {   // a round robot that rolls back and forth with a broom
+    const g = new THREE.Group(), b = new THREE.Group(), or = lam(0xffa62e, { emissive: 0x3a2000 }), dk = lam(0x5a4636);
+    b.add(ball(0.75, or, 0, 0.9, 0, 12, 10), cyl(0.77, 0.77, 0.14, dk, 0, 0.9, 0, 14), ball(0.5, lam(0xfff1d6, { emissive: 0x2a2418 }), 0, 1.9, 0, 10, 8), ball(0.2, bas(0x5dff8f), 0.42, 1.95, 0, 8, 6), cyl(0.25, 0.25, 0.3, dk, 0, 0.15, 0, 10));
+    const br = cyl(0.28, 0.28, 1.5, lam(0xc9472a), 1.15, 0.28, 0, 8); br.rotation.x = Math.PI / 2; const stick = box(0.9, 0.08, 0.08, dk, 0.75, 0.72, 0); stick.rotation.z = -0.6;
+    b.add(br, stick); g.add(b); g.userData.b = b; g.scale.setScalar(1.4); return g; },
+    anim(g, t) { const a = t * 0.9 + g.position.z, b = g.userData.b; b.position.x = Math.sin(a) * 2.6; b.rotation.y = Math.cos(a) >= 0 ? 0 : Math.PI; b.position.y = Math.abs(Math.sin(t * 6)) * 0.06; } },
+  lamp: { em: '💡', make() {
+    const g = new THREE.Group(), dk = lam(0x2a2140), gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: GLOW, color: 0xfff0a0, blending: THREE.AdditiveBlending, depthWrite: false, opacity: 0.7 }));
+    gl.scale.set(5, 5, 1); gl.position.set(0, 4.5, 0);
+    g.add(cyl(0.3, 0.4, 0.3, dk, 0, 0.15, 0, 8), cyl(0.09, 0.12, 4.2, dk, 0, 2.2, 0, 6), cone(0.5, 0.35, dk, 0, 4.95, 0, 6), ball(0.34, bas(0xfff0a0), 0, 4.5, 0, 8, 6), gl); return g; } },
+  fountain: { em: '⛲', r: 3.2, make() {
+    const g = new THREE.Group(), stone = lam(0x9a9ca6, { emissive: 0x1c1c24 }), jets = [];
+    g.add(cyl(3, 3.1, 0.8, stone, 0, 0.4, 0, 14), cyl(2.7, 2.7, 0.1, bas(0x3fb8e8), 0, 0.82, 0, 14), cyl(0.4, 0.55, 2.2, stone, 0, 1.7, 0, 8), cyl(1.4, 0.5, 0.45, stone, 0, 2.9, 0, 12), cyl(1.25, 1.25, 0.08, bas(0x3fb8e8), 0, 3.14, 0, 12));
+    for (let i = 0; i < 10; i++) { const j = ball(0.16, bas(0xcff3ff), 0, 3.2, 0, 6, 5); jets.push(j); g.add(j); }
+    g.userData.jets = jets; return g; },
+    anim(g, t) { g.userData.jets.forEach((j, i) => { const k = (t * 0.8 + i / 10 * 2) % 1, a = (i % 5) * 1.2566; j.position.set(Math.cos(a) * k * 2.1, 3.2 + Math.sin(k * Math.PI) * 1.5 - k * 2.2, Math.sin(a) * k * 2.1); }); } },
+  carousel: { em: '🎠', r: 5.2, make() {
+    const g = new THREE.Group(), sp = new THREE.Group(), gold = lam(0xffc93a, { emissive: 0x4a3200 }), red = lam(0xd6352b, { emissive: 0x3a0b08 }), cream = lam(0xfbe7c6, { emissive: 0x2a2010 }), horses = [];
+    g.add(cyl(4.8, 5, 0.5, lam(0x7a4a3a), 0, 0.25, 0, 16));
+    sp.add(cyl(0.5, 0.5, 5.6, gold, 0, 3.3, 0, 10), cyl(5, 5, 0.35, cream, 0, 5.9, 0, 16), cone(5.1, 2.3, red, 0, 7.2, 0, 16), ball(0.35, gold, 0, 8.5, 0, 8, 6));
+    for (let i = 0; i < 8; i++) sp.add(ball(0.2, bas([0xffe23e, 0x4fd6ff, 0xff5d9a, 0x5dff8f][i % 4]), Math.cos(i * 0.785) * 5, 5.6, Math.sin(i * 0.785) * 5, 6, 5));
+    [0x4aa8ff, 0xff5d9a, 0x5dff8f, 0xffd23e, 0xb07bff, 0xff7a1a].forEach((c, i) => {
+      const a = i * Math.PI / 3, h = new THREE.Group(), m = lam(c, { emissive: 0x202020 });
+      h.add(box(1.3, 0.55, 0.42, m, 0, 0, 0), box(0.35, 0.75, 0.36, m, 0.6, 0.5, 0), box(0.5, 0.3, 0.34, m, 0.85, 0.8, 0), box(0.12, 0.6, 0.12, m, -0.45, -0.5, 0), box(0.12, 0.6, 0.12, m, 0.45, -0.5, 0));
+      h.position.set(Math.cos(a) * 3.4, 2, Math.sin(a) * 3.4); h.rotation.y = -a - Math.PI / 2; h.userData.ph = i * 1.7;
+      sp.add(cyl(0.06, 0.06, 5.2, gold, Math.cos(a) * 3.4, 3.2, Math.sin(a) * 3.4, 5), h); horses.push(h);
+    });
+    g.add(sp); g.userData.sp = sp; g.userData.horses = horses; return g; },
+    anim(g, t) { g.userData.sp.rotation.y = -t * 0.55; for (const h of g.userData.horses) h.position.y = 2 + Math.sin(t * 2.2 + h.userData.ph) * 0.45; } },
 };
 // Can this decoration go here? Small ones have no rules. A building has to clear every track cell and the station.
 function propBlocked(type, x, z) {
@@ -837,6 +977,8 @@ function delSlot() {
 const orb = { yaw: 0.45, pitch: 0.72, dist: 78, target: V3(0, 4, 10), want: V3(0, 4, 10) };
 function openBuild(job) {
   stopDemo(); B = { job, seq: [], lay: null, path: null, prop: null };
+  if (job) menuTab = C.jobTab(job);
+  setTrainBtn();
   applyCrew();
   const pal = $('#palette'); pal.innerHTML = '';
   C.ORDER.forEach((t, i) => {
@@ -882,7 +1024,7 @@ function refreshBuild() {
     for (const b of card.querySelectorAll('[data-prop]')) b.onclick = () => { B.prop = B.prop === b.dataset.prop ? null : b.dataset.prop; AU.click(); refreshBuild(); }; $('#codeBtn').onclick = showCode;
     $('#gobBtn').onclick = () => { const x = slots()[save.slot]; x.gob = !x.gob; AU.click(); if (x.gob) AU.growl(); persist(); refreshBuild(); toast(x.gob ? 'The Gobbler will chase this coaster at 20 mph!' : 'The Gobbler went back to sleep.'); };
   }
-  const max = job ? job.req.maxCost : 0, over = max && lay.cost > max;
+  const max = job ? job.req.maxCost || job.req.exactCost || 0 : 0, over = max && lay.cost > max;
   $('#money').className = over ? 'over' : ''; $('#money').innerHTML = `$${lay.cost}` + (max ? ` <small>of $${max}</small>` : ' <small>spent</small>');
   $('#bar').className = over ? 'over' : ''; $('#bar').style.display = max ? '' : 'none'; $('#bar').firstElementChild.style.width = (max ? clamp(lay.cost / max, 0, 1) * 100 : 0) + '%';
   $('#endInfo').innerHTML = lay.closed ? '✅ The track is joined up!' : `End of the track is <b style="color:var(--g)">${lay.cur.lv * 10} ft</b> up<br>Tallest point: ${lay.maxLv * 10} ft<br>Pieces: ${lay.seq.length}`;
@@ -896,6 +1038,12 @@ function addPiece(t) {
   if (!r.ok) { AU.buzz(); toast(r.why); return; }
   setSeq([...B.seq, t]); AU.place(C.ORDER.indexOf(t));
   if (B.lay.closed) { AU.joined(); toast('The track is joined up. Press RIDE!'); }
+}
+function setTrainBtn() { const tn = trainNow(); $('#trainBtn').textContent = tn.em + ' Train: ' + tn.name; }
+function nextTrain() {
+  if (screen !== 'build' || !B) return;
+  save.train = C.TRAINS[(C.TRAINS.indexOf(trainNow()) + 1) % C.TRAINS.length].id; persist();
+  applyCrew(); seatRiders(); placeTrain(B.path, S0); setTrainBtn(); AU.horn();
 }
 function undo() { if (screen !== 'build' || !B || !B.seq.length) return; AU.undo(); setSeq(B.seq.slice(0, -1)); }
 let clearSure = 0;
@@ -935,6 +1083,7 @@ function startRide(guess) {
   $('#fastBtn').classList.remove('go'); $('#gScr').textContent = '–'; $('#gGobble').hidden = !ride.st.chase; $('#gGob').textContent = '–';
   $('#pop').classList.remove('on'); $('#pop').textContent = '';
   cursor.visible = goal.visible = false;
+  $('#hornBtn').textContent = { coaster: '📯 Horn', steam: '🚂 Whistle', xmas: '🔔 Bell' }[train.type];
   show('ride'); AU.horn();
 }
 // where to take the photo: a little way into the biggest drop, else the first loop, twister or jump
@@ -945,7 +1094,7 @@ function photoSpot(path) {
   const e = path.events.find(e => e.type === 'loop' || e.type === 'cork' || e.type === 'jump' || e.type === 'tun');
   return e ? e.s0 + 5 : -1;
 }
-function stopRide() { gob.visible = false; if (ride) { ride = null; AU.ride(0, false); seatRiders(); clearGroup(flyG); restoreLane(); camera.fov = 60; camera.updateProjectionMatrix(); } }
+function stopRide() { gob.visible = false; seatRoof(true); if (ride) { ride = null; AU.ride(0, false); seatRiders(); clearGroup(flyG); restoreLane(); camera.fov = 60; camera.updateProjectionMatrix(); } }
 function rideFx(fx, r) {
   const st = r.st;
   for (const e of fx) {
@@ -1048,7 +1197,8 @@ function updateRide(dt, t) {
     if (st.outcome === 'caught' && !r.gulp) { r.gulp = true; AU.chomp(); AU.scream(1.2, 1.4); pop('GOBBLED! 👾'); for (const rd of train.riders) rd.visible = false; }
   }
   placeRide(r, dt * (r.slow > 0 ? 0.2 : 1), t); placeGobbler(r, dt, t);
-  if (!r.photo && r.photoS > 0 && st.s >= r.photoS && !st.back && !st.done) takePhoto(r); rideCamera(r, dt, r.gulp ? 'back' : st.done && st.phase !== 'fly' && r.endT > 0.5 ? 'chase' : r.view); if (r.gulp) for (const rd of train.riders) rd.visible = false;
+  if (!r.photo && r.photoS > 0 && st.s >= r.photoS && !st.back && !st.done) takePhoto(r); rideCamera(r, dt, r.gulp ? 'back' : st.done && st.phase !== 'fly' && r.endT > 0.5 ? 'chase' : r.view);
+  seatRoof(r.mode !== 'seat'); if (r.gulp) for (const rd of train.riders) rd.visible = false;
   AU.ride(st.v, !st.done && st.phase !== 'fly');
   $('#gMph').textContent = Math.round(Math.abs(st.v) * MPH); r.path.at(st.s, _o); $('#gFt').textContent = Math.max(0, Math.round(_o.ft)); $('#gTime').textContent = Math.round(st.t);
   const sc = C.screamsFor(st).total; $('#gScr').textContent = sc ? '😱'.repeat(Math.min(sc, 5)) + (sc > 5 ? '+' + (sc - 5) : '') : '–';
@@ -1060,6 +1210,7 @@ function bossSays(res, job, pass) {
     const s = res.stall;
     if (s.type === 'loop' && ride.park === 'sea') return `The train fell back out of the loop. Water pushes back hard down here, so the train was only going <b>${res.topMph} mph</b> at its fastest. Try a taller drop, or put a 🚀 Rocket right before the loop.`;
     if (s.type === 'loop') return `The train fell back out of the loop. The loop is <b>30 ft</b> tall, and the train only started rolling from <b>${s.refFt} ft</b>. Put a taller drop right before it.`;
+    if (s.ft > 4 && ride.park === 'sea') return `The train ran out of zoom <b>${s.ft} ft</b> up. It started rolling from <b>${s.refFt} ft</b>, but water eats speed fast. Down here a hill has to be <b>much</b> lower than the drop before it. Make that hill 10 ft lower, or the drop taller.`;
     if (s.ft > 4 && s.refFt >= s.ft - 2) return `The train ran out of zoom <b>${s.ft} ft</b> up. It started rolling from <b>${s.refFt} ft</b>, and rubbing on the rails eats a little speed. A hill with no chain has to be <b>lower</b> than the drop before it.`;
     if (s.ft > 4) return `The train ran out of zoom <b>${s.ft} ft</b> up. It was only rolling from <b>${s.refFt} ft</b>. Make that hill lower, or use a ⛓ Chain Lift to pull it up.`;
     return `The train rolled to a stop on flat track. With no drop to give it speed it can only roll about 9 squares. Add a ⛓ Chain Lift and a drop!`;
@@ -1069,9 +1220,10 @@ function bossSays(res, job, pass) {
   if (res.outcome === 'fly' && ride.park === 'sea' && !(job && !pass)) return `The riders only floated <b>${res.flopFt} ft</b>. Water pushes back on everything that moves, so they slowed down fast and sank gently to the sand.`;
   if (job && !pass) {
     const bad = C.checkRules(job.req, ride.lay, res).filter(r => r.ok !== true)[0];
-    if (res.fell) return `The train hit the Fire Jump too slowly and went in the pit. It needs <b>22 mph</b> or more. Put a taller drop, or a Rocket, right before it.`;
+    if (res.fell) return `The train hit the Fire Jump too slowly and went in the pit. It needs <b>22 mph</b> or more. ${ride.park === 'haunt' ? 'Put a taller drop, or a Rocket, right before it.' : 'No drop is tall enough for that here. Put a 🚀 Rocket right before the jump.'}`;
     if (res.outcome === 'fly' && job.req.home) return 'The riders went flying because the track never came back to the station. Bring the end of the track to the gold ring.';
-    if (bad && /mph or more/.test(bad.label)) return `Top speed was <b>${res.topMph} mph</b>. Speed comes from height: 20 ft is about 26 mph, 40 ft about 35, 60 ft about 42, 80 ft about 47.`;
+    if (bad && /mph or more/.test(bad.label)) return `Top speed was <b>${res.topMph} mph</b>. Speed comes from height: ${{ haunt: '20 ft is about 26 mph, 40 ft about 35, 60 ft about 42, 80 ft about 47.', moon: 'on the Moon 20 ft is only about 15 mph and 80 ft about 21. A 🚀 Rocket is 35 mph anywhere.', sea: 'under the sea 40 ft is only about 20 mph and 80 ft about 24. A 🚀 Rocket is 35 mph anywhere.' }[ride.park]}`;
+    if (bad && /exactly/.test(bad.label)) { const d = res.cost - job.req.exactCost; return `It cost <b>$${res.cost}</b>. This rider wants exactly <b>$${job.req.exactCost}</b>, so that is <b>$${Math.abs(d)}</b> ${d > 0 ? 'too much. Swap something for a cheaper piece.' : 'short. Swap a Straight for a piece that costs more.'}`; }
     if (bad && /Top speed from/.test(bad.label)) return res.topMph > job.req.maxMph ? `<b>${res.topMph} mph</b> is too fast for this rider. A shorter drop makes a slower train.` : `<b>${res.topMph} mph</b> is too slow. A taller drop makes a faster train.`;
     if (bad && /seconds/.test(bad.label)) return `The ride lasted <b>${res.time} seconds</b>. More track means more time, and a slow train takes longer than a fast one.`;
     if (bad && /screams/.test(bad.label)) return `That was <b>${res.screams}</b> screams. Taller drops, Boo Tunnels, loops and more speed all add screams.`;
@@ -1088,7 +1240,7 @@ function bossSays(res, job, pass) {
 }
 function showResult() {
   const r = ride, res = C.resultOf(r.st), job = r.job, body = $('#resultBody');
-  const before = totalStars(), wasR = C.RIDERS.filter(x => before >= x.stars).map(x => x.id), wasP = C.PAINTS.filter(x => before >= x.stars).map(x => x.id);
+  const shut = C.TABS.filter(t => !jobOpen(C.tabJobs(t.id)[0])), before = totalStars(), wasR = C.RIDERS.filter(x => before >= x.stars).map(x => x.id), wasP = C.PAINTS.filter(x => before >= x.stars).map(x => x.id);
   let pass = false, bonus = false, called = false, rules = [], stars = 0, title, cls = 'lose';
   if (job) {
     rules = C.checkRules(job.req, r.lay, res); pass = C.allOk(rules); bonus = pass && C.allOk(C.checkRules(job.bonus, r.lay, res)); called = pass && r.guess === true;
@@ -1102,7 +1254,7 @@ function showResult() {
   const got = BADGES.filter(x => x.ok(res, r)).map(x => earn(x.id)).filter(Boolean);
   persist();
   const after = totalStars(), newR = C.RIDERS.filter(x => after >= x.stars && !wasR.includes(x.id)), newP = C.PAINTS.filter(x => after >= x.stars && !wasP.includes(x.id));
-  const next = job ? C.JOBS[C.JOBS.indexOf(job) + 1] : null;
+  const tj = job ? C.tabJobs(C.jobTab(job)) : [], next = job ? tj[tj.indexOf(job) + 1] || null : null;
   const guessNote = job && r.guess !== null ? (r.guess === pass ? (pass ? '' : '<br>You said “not yet”, and you were right. Good eye.') : (pass ? '<br>You said “not yet”, but it worked! Guess 👍 next time for the third star.' : '<br>You guessed yes. Now you know what to fix.')) : '';
   body.innerHTML = `<h2 class="${cls}">${esc(title)}</h2>` +
     (job ? `<div class="bigstars">${[0, 1, 2].map(i => i < stars ? '<b>★</b>' : '★').join('')}</div><div class="starnotes">★ job done · ★ ${esc(C.checkRules(job.bonus, r.lay, null)[0].label.toLowerCase())} · ★ you called it</div>` : '') +
@@ -1116,6 +1268,7 @@ function showResult() {
     <div class="boss">💀 <b>Boss Bones:</b> ${bossSays(res, job, pass)}${guessNote}</div>` +
     (rec.length ? `<div class="unlock">🏆 New record: ${rec.join(', ')}!</div>` : '') +
     (got.length ? `<div class="unlock">🏅 New badge: ${got.map(x => x.em + ' ' + esc(x.name)).join(', ')}!</div>` : '') +
+    (shut.filter(t => jobOpen(C.tabJobs(t.id)[0])).map(t => `<div class="unlock">${t.em} New park: the ${esc(t.name)} jobs are open in the office!</div>`).join('')) +
     (newR.length || newP.length ? `<div class="unlock">🔓 Unlocked: ${[...newR.map(x => x.name), ...newP.map(x => x.name + ' paint')].join(', ')}!</div>` : '') +
     `<div class="row"><button id="resFix">🔧 ${pass ? 'Change it' : 'Fix it'}</button><button id="resAgain">🔁 Ride again</button>${pass && next ? '<button id="resNext" class="go">Next job ➡</button>' : ''}<button id="resMenu"${pass && !next ? ' class="go"' : ''}>🏠 Office</button></div>`;
   $('#result').classList.add('on');
@@ -1123,7 +1276,7 @@ function showResult() {
   $('#resAgain').onclick = () => { AU.click(); startRide(r.guess); };
   $('#resMenu').onclick = () => { AU.click(); $('#result').classList.remove('on'); showMenu(); };
   if ($('#resNext')) $('#resNext').onclick = () => { AU.click(); $('#result').classList.remove('on'); stopRide(); openBuild(next); };
-  if (pass || (!job && res.outcome !== 'stuck' && res.outcome !== 'caught')) { AU.fanfare(); if (pass) { fireworksShow(job === C.JOBS[C.JOBS.length - 1] ? 16 : 7); for (let i = 0; i < stars; i++) setTimeout(() => AU.star(i), 500 + i * 300); } }
+  if (pass || (!job && res.outcome !== 'stuck' && res.outcome !== 'caught')) { AU.fanfare(); if (pass) { fireworksShow(job === tj[tj.length - 1] ? 16 : 7); for (let i = 0; i < stars; i++) setTimeout(() => AU.star(i), 500 + i * 300); } }
   r.result = res;
 }
 function backToBuild() { $('#result').classList.remove('on'); stopRide(); setSeq(B.seq, true); show('build'); }
@@ -1169,10 +1322,10 @@ const setMusicBtn = () => { $('#musicBtn').textContent = musicOn ? '🎵 Music: 
 $('#musicBtn').onclick = () => { musicOn = !musicOn; store.set('music', musicOn); AU.init(); AU.music(musicOn); setMusicBtn(); };
 $('#menuBack').onclick = () => { AU.click(); $('#whoBtn').textContent = me ? '👤 ' + me.name : 'Who am I?'; show('title'); };
 $('#freeCard').onclick = () => { AU.click(); openBuild(null); };
-$('#crewCard').onclick = () => { AU.click(); showCrew(); };
+$('#crewCard').onclick = () => { AU.click(); crewPage = 0; showCrew(); };
 $('#crewDone').onclick = () => { AU.click(); showMenu(); };
 $('#buildBack').onclick = () => { AU.click(); persist(); showMenu(); };
-$('#undoBtn').onclick = undo; $('#clearBtn').onclick = clearTrack; $('#rideBtn').onclick = pressRide;
+$('#trainBtn').onclick = nextTrain; $('#undoBtn').onclick = undo; $('#clearBtn').onclick = clearTrack; $('#rideBtn').onclick = pressRide;
 $('#guessYes').onclick = () => { AU.click(); startRide(true); };
 $('#guessNo').onclick = () => { AU.click(); startRide(false); };
 $('#guessBack').onclick = () => { AU.click(); $('#guess').classList.remove('on'); };
@@ -1226,7 +1379,7 @@ requestAnimationFrame(frame);
 if (DEBUG) {
   let fake = 0;
   window.__sl = {
-    C, get screen() { return screen; }, get B() { return B; }, get train() { return train; }, propBlocked, get ride() { return ride; }, get save() { return save; }, get me() { return me; },
+    C, get screen() { return screen; }, get B() { return B; }, get train() { return train; }, propBlocked, PROPS, puffs, propsG, get menuTab() { return menuTab; }, get ride() { return ride; }, get save() { return save; }, get me() { return me; },
     setSeq: s => setSeq(typeof s === 'string' ? C.parseSeq(s) : s), camera, orb,
     pump(ms) { for (let i = 0; i < ms / 16; i++) { fake += 0.016; tick(0.016, fake); } },
     errors: [],
