@@ -24,9 +24,9 @@ async function run(w, h, tag, full) {
   say(await page.locator("#jobGrid .card").count() === 16 && await page.locator("#jobGrid .card.locked").count() === 15, `${tag} the Fairground tab has 16 jobs and only the first starts unlocked`);
   const fits = async where => say(await page.evaluate(() => [...document.querySelectorAll("#badges .bdg, #jobGrid .card, #jobTabs button")].every(e => { const r = e.getBoundingClientRect(); return r.top >= 0 && r.left >= 0 && r.bottom <= innerHeight && r.right <= innerWidth; })), `${tag} ${where}: tabs, job cards and badges all fit in the window`);
   await fits("office");
-  for (const t of ["moon", "sea"]) {
+  for (const [t, n] of [["moon", 4], ["sea", 4], ["pole", 6]]) {
     await page.click(`[data-tab="${t}"]`);
-    say(await page.locator("#jobGrid .card").count() === 4 && await page.locator("#jobGrid .card.locked").count() === 4 && /Finish/.test(await page.textContent("#menuSub")) && /🔒/.test(await page.textContent(`[data-tab="${t}"]`)), `${tag} the ${t} tab shows 4 locked jobs and says what opens it`);
+    say(await page.locator("#jobGrid .card").count() === n && await page.locator("#jobGrid .card.locked").count() === n && /Finish/.test(await page.textContent("#menuSub")) && /🔒/.test(await page.textContent(`[data-tab="${t}"]`)), `${tag} the ${t} tab shows ${n} locked jobs and says what opens it`);
   }
   await shot("03b-menu-locked-tab"); await page.click('[data-tab="haunt"]');
   const openJob = async id => { const tab = await page.evaluate(id => { const C = window.__sl.C; return C.jobTab(C.JOBS.find(j => j.id === id)); }, id); await page.click(`[data-tab="${tab}"]`); await page.click(`.card[data-job="${id}"]`); };
@@ -54,7 +54,7 @@ async function run(w, h, tag, full) {
       if (id === "moon") for (const k of ["c", "c", "ArrowLeft", "ArrowLeft", "d", "d", "d", "d", "ArrowLeft", "ArrowLeft", "ArrowUp"]) await page.keyboard.press(k);
       else await page.evaluate(s => window.__sl.setSeq(s), SOLVE[id]);
       await page.waitForTimeout(300); await shot("10-build-" + id);
-      r = await rideOut(true, ["loop", "boo", "finale", "flop", "twist", "leap", "moonshot", "gobble", "gauntlet", "deep", "exact", "trio", "moonloop", "moonjump", "seahills", "seawhirl"].includes(id) ? "11-ride-" + id : null);
+      r = await rideOut(true, ["loop", "boo", "finale", "flop", "twist", "leap", "moonshot", "gobble", "gauntlet", "deep", "exact", "trio", "moonloop", "moonjump", "seahills", "seawhirl", "sky", "megaloop", "snowball", "northstar"].includes(id) ? "11-ride-" + id : null);
       say(r.title === "JOB DONE!" && r.stars >= 2, `${tag} ${id}: ${r.title} ${r.stars} stars, ${r.res.topMph} mph ${r.res.maxFt} ft ${r.res.time}s`);
       if (["flop", "finale", "moonshot", "twist", "gauntlet"].includes(id)) await shot("12-result-" + id);
       if (id === "exact") { await shot("12-result-exact"); say(r.res.cost === 500, `${tag} Exact Change is paid at exactly $500`); }
@@ -143,13 +143,25 @@ async function run(w, h, tag, full) {
     const seaFt = await page.evaluate(() => window.__sl.ride.result.flopFt);
     say(seaFt < 100, `${tag} water stops a flop short (${seaFt} ft)`);
     await page.click("#resFix");
+    const before = await page.evaluate(() => window.__sl.B.seq.join(" "));
+    await page.click("#parkPole"); await page.waitForTimeout(500); await shot("16c7-pole-build"); await inside("free build at the North Pole");
+    say(await page.evaluate(() => window.__sl.C.GX === 24 && window.__sl.B.lay.park === 'pole'), `${tag} the North Pole has the bigger plot`);
+    await page.evaluate(() => window.__sl.setSeq("lift5x4 st dn5x4 up")); await page.waitForTimeout(2500); await shot("16c8-pole-tall"); await inside("a 200 ft coaster at the North Pole");
+    say(await page.locator("#palette.many button:not(.hide)").count() === 16 && await page.evaluate(() => [...document.querySelectorAll("#palette button:not(.hide)")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })), `${tag} all 16 pieces fit on screen in Free Build`);
+    await page.click("#parkHaunt"); await page.waitForTimeout(300);
+    say(await page.evaluate(() => window.__sl.B.lay.park === 'pole' && window.__sl.B.seq.length === 10 && window.__sl.C.GX === 24), `${tag} a 200 ft coaster stays at the North Pole instead of losing pieces`);
+    await page.click("#rideBtn"); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c9-pole-flop");
+    const poleFt = await page.evaluate(() => window.__sl.ride.result.flopFt);
+    say(poleFt > 450, `${tag} a 200 ft ski jump at the North Pole throws riders far (${poleFt} ft)`);
+    await page.click("#resFix"); await page.evaluate(b => window.__sl.setSeq(b), before); await page.click("#parkSea"); await page.waitForTimeout(300);
+    say(await page.evaluate(b => window.__sl.B.lay.park === 'sea' && window.__sl.C.GX === 14 && window.__sl.B.seq.join(" ") === b, before), `${tag} a coaster that fits moves back from the North Pole`);
     await page.click("#parkMoon"); await page.waitForTimeout(400); await shot("16d-moon-build");
     await page.click("#rideBtn"); await page.keyboard.press(" "); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16e-moon-flop");
     const moonFt = await page.evaluate(() => window.__sl.ride.result.flopFt);
     say(moonFt > 150 && moonFt < 400, `${tag} the same coaster flops differently on the Moon (${moonFt} ft)`);
     await page.click("#resFix"); await page.click("#slotDel"); await page.click("#slotDel");
     await page.click("#buildBack");
-    let lockedLeft = 0; for (const t of ["haunt", "moon", "sea"]) { await page.click(`[data-tab="${t}"]`); lockedLeft += await page.locator("#jobGrid .card.locked").count(); await fits("office, " + t + " tab"); await shot("17-menu-" + t); }
+    let lockedLeft = 0; for (const t of ["haunt", "moon", "sea", "pole"]) { await page.click(`[data-tab="${t}"]`); lockedLeft += await page.locator("#jobGrid .card.locked").count(); await fits("office, " + t + " tab"); await shot("17-menu-" + t); }
     say(lockedLeft === 0, `${tag} every job in every park is open after finishing them`);
     await shot("17-menu-done");
     say(await page.locator("#badges .bdg.on").count() >= 8, `${tag} badges earned along the way show in the office (${await page.locator("#badges .bdg.on").count()})`);
@@ -179,7 +191,7 @@ async function riders(w, h, tag) {
   await page.click("#crewDone"); await seed(48); await page.click("#crewCard"); await page.waitForTimeout(300);
   say(await page.locator('#crewGrid .card.locked').count() === 0, `${tag} 48 stars opens every rider on the first page`);
   await page.click("#crewNext");
-  say(await page.locator("#crewGrid .card").count() === 5 && await page.locator('#crewGrid .card.locked').count() === 5 && /50 stars/.test(await page.locator('#crewGrid .card:has-text("Mitts")').textContent()), `${tag} page 2 lists the five newest riders, locked at 48 stars`);
+  say(await page.locator("#crewGrid .card").count() === 6 && await page.locator('#crewGrid .card.locked').count() === 6 && /50 stars/.test(await page.locator('#crewGrid .card:has-text("Mitts")').textContent()), `${tag} page 2 lists the six newest riders, locked at 48 stars`);
   await page.click("#crewDone"); await seed(72); await page.click("#crewCard"); await page.click("#crewNext"); await page.waitForTimeout(200);
   say(await page.locator('#crewGrid .card.locked').count() === 0, `${tag} 72 stars opens the last five`);
   for (const n of ["Mitts", "Moxie", "Gizmo", "Sprocket", "Widget"]) await page.locator(`#crewGrid .card:has-text("${n}")`).click();

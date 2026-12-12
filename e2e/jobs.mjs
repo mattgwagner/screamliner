@@ -25,6 +25,12 @@ export const SOLVE = {
   seasprint: 'liftx2 l l dn2x2 boost l l',
   seahills: 'liftx3 stx2 l l dn2x3 upx2 dnx2 l l st',
   seawhirl: 'boost cork l l boost cork tun l l',
+  sky: 'lift5x3 st l l dn5x3 stx3 l l st',
+  hyper: 'lift5x3 l l dn5x3 stx2 l l st',
+  megaloop: 'lift5 lift l l dn5 dn2 loop2 l l stx2',
+  sleigh: 'lift st dn2 stx3 lift st dn2 stx1 l stx8 l lift st dn2 stx3 lift st dn2 stx11 l stx8 l stx9',
+  snowball: 'lift5x3 st dn5x3 up',
+  northstar: 'lift5x4 l l dn5x4 loop2 jump cork l l stx6',
 };
 // answers that also earn each job's bonus star
 export const BONUS = {
@@ -45,6 +51,11 @@ export const BONUS = {
   seasprint: 'liftx2 l l dn2x2 boost tun l l st',
   seahills: 'liftx3 st l l dn2x3 up dn st l l st',
   seawhirl: 'liftx3 st l l dn2x3 boost cork cork tun l l stx4',
+  sky: 'lift5x4 l l dn5x4 stx2 l l st',
+  hyper: 'lift5x4 l l dn5x4 stx2 l l st',
+  megaloop: 'lift5x2 l l dn5x2 loop2 loop2 l l stx5',
+  sleigh: 'lift st dn2 stx3 lift st dn2 stx3 l stx8 l lift st dn2 stx3 lift st dn2 stx13 l stx8 l stx9',
+  snowball: 'lift5x3 boost2 dn5x3 up',
 };
 let bad = 0;
 const say = (ok, msg) => { if (!ok) bad++; console.log((ok ? 'ok   ' : 'FAIL ') + msg); };
@@ -52,7 +63,7 @@ const verbose = process.argv.includes('-v');
 const sim = s => C.simulate(C.layout(C.parseSeq(s)));
 if (import.meta.main ?? true) {
   for (const job of C.JOBS) {
-    const want = C.parseSeq(SOLVE[job.id]), lay = C.layout(want);
+    const want = C.parseSeq(SOLVE[job.id]), lay = C.layout(want, job.park);
     const res = C.simulate(lay, C.PARKS[job.park || 'haunt'], job.chase);
     const rules = C.checkRules(job.req, lay, res), bonus = C.checkRules(job.bonus, lay, res);
     const used = lay.seq.every(t => job.pieces.includes(t));
@@ -60,7 +71,7 @@ if (import.meta.main ?? true) {
     if (verbose || !C.allOk(rules)) console.log('     ', rules.filter(r => verbose || r.ok !== true).map(r => `${r.label}=${r.ok}(${r.now})`).join(' | '), res.stall || '');
   }
   for (const job of C.JOBS) {
-    const want = C.parseSeq(BONUS[job.id]), lay = C.layout(want), res = C.simulate(lay, C.PARKS[job.park || 'haunt'], job.chase);
+    const want = C.parseSeq(BONUS[job.id]), lay = C.layout(want, job.park), res = C.simulate(lay, C.PARKS[job.park || 'haunt'], job.chase);
     say(C.allOk(C.checkRules(job.req, lay, res)) && C.allOk(C.checkRules(job.bonus, lay, res)) && lay.seq.every(t => job.pieces.includes(t)) && lay.seq.length === want.length, `${job.id} bonus star is reachable ($${lay.cost})`);
   }
   // the lessons the game teaches have to be true in the physics
@@ -93,6 +104,16 @@ if (import.meta.main ?? true) {
     say(over.cost === 510 && !C.allOk(C.checkRules(ex.req, over, C.simulate(over))), 'Exact Change turns down a ride home that costs $510');
     say(C.jobNeeds(C.JOBS[0]) === null && C.jobNeeds(C.JOBS.find(j => j.id === 'moonshot')) === 'leap' && C.jobNeeds(C.JOBS.find(j => j.id === 'deep')) === 'gauntlet' && C.jobNeeds(ex) === 'gauntlet' && C.jobNeeds(C.JOBS.find(j => j.id === 'gobble')) === 'leap' && C.jobNeeds(C.JOBS.find(j => j.id === 'moonloop')) === 'moonshot', 'each job opens after the one before it in its own park');
     say(C.TABS.every(t => C.tabJobs(t.id).length && C.tabJobs(t.id).length <= 16) && C.JOBS.every(j => C.RIDERS.some(r => r.id === j.who)), 'no park tab holds more than 16 jobs, and every job is ordered by a real rider'); }
+  { const n = q => C.simulate(C.layout(C.parseSeq(q), 'pole')), placed = (q, park) => C.layout(C.parseSeq(q), park).seq.length;
+    say(Math.abs(n('lift5x2 l l dn5x2 stx2 l l st').topMph - 55) <= 1 && n('lift5x3 l l dn5x3 stx2 l l st').topMph >= 65 && n('lift5x3 l l dn5x3 stx2 l l st').topMph <= 67 && n('lift5x4 l l dn5x4 stx2 l l st').topMph === 75, 'the North Pole speeds the tips quote: 100 ft about 55 mph, 150 ft about 66, 200 ft 75');
+    say(n('liftx3 l l dn2x3 loop2 l l stx2').outcome === 'stuck' && n(SOLVE.megaloop).outcome === 'home', 'a 60 ft drop cannot make the 60 ft Mega Loop and a 70 ft drop can');
+    say(n('lift5x4 st dn5x4 stx3').time < 30, 'a Mega Lift pulls the train up its steep climb without stalling');
+    say(placed('lift5x4 dn5x4', 'pole') === 8 && placed('lift5x5', 'pole') === 4 && placed('lift5x2', 'haunt') === 1, 'the North Pole goes up to 200 ft and the other parks stop at 90 ft');
+    say(placed('stx13', 'pole') === 13 && placed('stx13', 'haunt') === 8, 'the North Pole plot is bigger than the fairground');
+    const code = C.encodeTrack(C.parseSeq(SOLVE.northstar), 'pole'), back = C.decodeTrack(code);
+    C.layout(['st'], 'sea'); C.decodeTrack(code);
+    say(/^N-/.test(code) && back.park === 'pole' && back.seq.join() === C.parseSeq(SOLVE.northstar).join() && C.START === C.GRIDS.small.start, 'a North Pole code keeps its park and its mega pieces, and reading one leaves the grid as it was');
+    say(C.JOBS.filter(j => j.park !== 'pole').every(j => !j.pieces.some(t => ['lift5', 'dn5', 'loop2', 'boost2'].includes(t))), 'the mega pieces stay out of the older jobs'); }
   say(sim('lift dn2 loop st').outcome === 'stuck', 'a 20 ft drop cannot make a 30 ft loop');
   say(sim('liftx2 dn2x2 loop st').outcome === 'fly', 'a 40 ft drop makes the loop');
   say(sim('st l l stx2 l l').outcome === 'home', 'a small flat circuit rolls home on the launch alone');

@@ -1,6 +1,6 @@
 # Screamliner
 
-A haunted fairground at night. Lay roller-coaster track one piece at a time, fill the train with friends from the other games, then ride it yourself from the second car. Sixteen jobs, each from a rider who wants a different ride, in three parks: the fairground, the Moon and the bottom of the sea. Leave the track unfinished and the train shoots off the end, and the game measures how far everybody flew.
+A haunted fairground at night. Lay roller-coaster track one piece at a time, fill the train with friends from the other games, then ride it yourself from the second car. Sixteen jobs, each from a rider who wants a different ride, in four parks: the fairground, the Moon, the bottom of the sea and the North Pole. Leave the track unfinished and the train shoots off the end, and the game measures how far everybody flew.
 
 ## Run it
 
@@ -12,7 +12,7 @@ A haunted fairground at night. Lay roller-coaster track one piece at a time, fil
 
 Three files in `public/`, plus a vendored three.js. No image or audio files, and the page makes no requests after it loads.
 
-- `core.js`: the rules. Track layout on a 14×10 grid, the path the train follows, the ride physics, the jobs and their checks. It has no DOM in it, so the tests run it directly.
+- `core.js`: the rules. Track layout on the park's grid (14×10 and 90 ft, or 24×18 and 200 ft at the North Pole), the path the train follows, the ride physics, the jobs and their checks. It has no DOM in it, so the tests run it directly.
 - `game.js`: everything you see and hear. The park, the track mesh, the train and riders, the builder, the ride cameras, the screens, saves and synth sound.
 - `index.html`: markup and CSS. Sizes are in `rem`, and the root font size follows the window, so 1920×1080 and 1366×768 both fit.
 - `three.min.js`: three.js 0.186.1, bundled and minified once with esbuild from `three/build/three.module.js`. MIT, licence in `three.LICENSE`.
@@ -32,6 +32,12 @@ A track is a list of piece names after the station (`save.drafts[jobId]`, `save.
 | Rocket | $60 | Pushes the train to 35 mph |
 | Twister | $80 | Two squares. Rolls the train all the way over |
 | Fire Jump | $70 | Two squares with the rails missing in the middle. Needs 22 mph, or the train goes in the pit |
+| Mega Lift | $90 | Up 50 ft, powered (the chain pulls harder on the steep climb) |
+| Mega Drop | $60 | Down 50 ft |
+| Mega Loop | $180 | 60 ft tall, three squares long |
+| Mega Rocket | $120 | Pushes the train to 60 mph |
+
+The four Mega pieces are in Free Build everywhere and in the North Pole jobs; the older jobs keep the first twelve (`CLASSIC`).
 
 `layout()` walks the list and stops at the first piece that doesn't fit. A track that arrives back at the station entry, level and heading is closed. Two pieces can share a square if they are 20 ft apart in height.
 
@@ -52,7 +58,7 @@ Screams are the excitement score: drops of 20 ft or more, loops, tunnels, rocket
 
 ### Parks
 
-`PARKS` in `core.js`: the haunted fairground, the same plot on the Moon with one-sixth gravity and no air drag, and the same plot under the sea, where water drags hard on the train and on flying riders. Free Build picks a park per coaster, and a job can name one (`park: 'moon'`). `LOOK` in `game.js` holds each park's colours. On the Moon a drop makes much less speed, so flops from a drop go about as far as on Earth; a Rocket's 35 mph doesn't depend on gravity and sends riders about 900 ft. Under the sea drag grows with the square of speed, so taller drops stop paying off (20 ft is about 16 mph, 40 about 20, 60 about 23, 80 about 24), a 60 ft drop no longer makes the loop, and a flop stops within about 40 ft.
+`PARKS` in `core.js`: the haunted fairground, the same plot on the Moon with one-sixth gravity and no air drag, the same plot under the sea, where water drags hard on the train and on flying riders, and the North Pole: a 24×18 plot that goes up to 200 ft, with ice that drags less than the fairground's wheels (`roll`). `useGrid(park)` switches the plot size; the station sits on the same spot in both sizes. A Free Build coaster that doesn't fit a smaller park is refused rather than cut. North Pole speeds: 100 ft is about 55 mph, 150 about 66, 200 about 75. Free Build picks a park per coaster, and a job can name one (`park: 'moon'`). `LOOK` in `game.js` holds each park's colours. On the Moon a drop makes much less speed, so flops from a drop go about as far as on Earth; a Rocket's 35 mph doesn't depend on gravity and sends riders about 900 ft. Under the sea drag grows with the square of speed, so taller drops stop paying off (20 ft is about 16 mph, 40 about 20, 60 about 23, 80 about 24), a 60 ft drop no longer makes the loop, and a flop stops within about 40 ft.
 
 ### The Gobbler
 
@@ -61,7 +67,7 @@ A chase is `{ head, mph }`: after `head` seconds a monster leaves the station an
 ### Photo, codes, hands up
 
 - A second camera in front of the train takes one picture partway down the biggest drop (`photoSpot`, `takePhoto`), and the result card shows it.
-- **Share code**: `encodeTrack` / `decodeTrack` turn a coaster into letters and counts a friend can type (`C4L2B4OT`, `M-` in front for the Moon). A loaded code goes into a new coaster spot.
+- **Share code**: `encodeTrack` / `decodeTrack` turn a coaster into letters and counts a friend can type (`C4L2B4OT`, `M-` in front for the Moon, `A-` for the sea, `N-` for the North Pole). A loaded code goes into a new coaster spot.
 - During the ride, Space or 🙌 raises everyone's hands and H or 📯 honks. V cycles four views: seat, chase, far, and looking back over the riders.
 - The ride tune's beat follows the train's speed. The first moment of a flop plays in slow motion. Lightning strikes over the fairground.
 - **Badges**: `BADGES` in `game.js`, sixteen of them, checked against each ride's result and kept in `save.badges`.

@@ -5,12 +5,15 @@ import * as THREE from './three.min.js';
 export const U = 8;          // one grid square, metres
 export const H = 3;          // one level, metres. One level reads as 10 ft everywhere on screen.
 export const BASE = 1.6;     // rail height at level 0
-export const GX = 14, GZ = 10, MAXLV = 9;
-export const START = { x: 5, z: 8, h: 0, lv: 0 };
+// The build plot. Most parks are 14 by 10 squares and 90 ft tall; the North Pole is 24 by 18 and 200 ft.
+// The station sits on the same spot in both, so the scenery around it never moves. useGrid switches them.
+export const GRIDS = { small: { gx: 14, gz: 10, max: 9, start: { x: 5, z: 8, h: 0, lv: 0 } }, big: { gx: 24, gz: 18, max: 20, start: { x: 10, z: 12, h: 0, lv: 0 } } };
+export let GX = 14, GZ = 10, MAXLV = 9, START = GRIDS.small.start, gridPark = 'haunt';
+export function useGrid(park) { const g = PARKS[park] && PARKS[park].big ? GRIDS.big : GRIDS.small; GX = g.gx; GZ = g.gz; MAXLV = g.max; START = g.start; gridPark = park; return g; }
 export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]];
 export const MPH = 2.23694, M2FT = 3.28084, G = 9.81;
 export const DT = 1 / 120, GAP = 2.7, NCARS = 3, S0 = 5.5;
-export const LOOP_R = 4.5, LOOP_LAT = 1.3;
+export const LOOP_R = 4.5, LOOP_LAT = 1.3, MEGA_R = 9;
 
 export const PIECES = {
   sta: { name: 'Station', cost: 0 },
@@ -26,11 +29,19 @@ export const PIECES = {
   boost: { name: 'Rocket', cost: 60, icon: '🚀', key: 'k', keyName: 'K', note: 'zoom to 35 mph' },
   cork: { name: 'Twister', cost: 80, icon: '🌀', key: 'w', keyName: 'W', note: 'spins you over' },
   jump: { name: 'Fire Jump', cost: 70, icon: '🔥', key: 'j', keyName: 'J', note: 'needs 22 mph' },
+  lift5: { name: 'Mega Lift', cost: 90, icon: '⏫', key: 'm', keyName: 'M', d: 5, note: 'up 50 ft' },
+  dn5: { name: 'Mega Drop', cost: 60, icon: '🔻', key: 'p', keyName: 'P', d: -5, note: 'down 50 ft' },
+  loop2: { name: 'Mega Loop', cost: 180, icon: '⭕', key: 'g', keyName: 'G', note: '60 ft tall' },
+  boost2: { name: 'Mega Rocket', cost: 120, icon: '☄️', key: 'x', keyName: 'X', note: 'zoom to 60 mph' },
 };
+const LIFTS = { lift: 8, lift5: 24 }, BOOSTS = { boost: 16, boost2: 60 / 2.23694 }, LOOPS = { loop: { R: LOOP_R, len: 2, tall: 3, n: 8 }, loop2: { R: MEGA_R, len: 3, tall: 6, n: 12 } };
+export const isLoop = t => !!LOOPS[t];
 export const JUMP_V = 22 / MPH;   // the train needs 22 mph to clear a Fire Jump
 // g is how hard things fall, drag is how hard the air or water pushes back on the train, water slows flying riders the same way
-export const PARKS = { haunt: { g: G, drag: 0.001 }, moon: { g: 1.62, drag: 0 }, sea: { g: 4, drag: 0.012, water: 1.2 } };
-export const ORDER = ['st', 'l', 'r', 'lift', 'up', 'dn', 'dn2', 'loop', 'tun', 'boost', 'cork', 'jump'];
+// roll is how much the wheels drag (ice slides easier), big is the North Pole's bigger, taller plot
+export const PARKS = { haunt: { g: G, drag: 0.001 }, moon: { g: 1.62, drag: 0 }, sea: { g: 4, drag: 0.012, water: 1.2 }, pole: { g: G, drag: 0.0006, roll: 0.12, big: true } };
+export const CLASSIC = ['st', 'l', 'r', 'lift', 'up', 'dn', 'dn2', 'loop', 'tun', 'boost', 'cork', 'jump'];
+export const ORDER = ['st', 'l', 'r', 'lift', 'lift5', 'up', 'dn', 'dn2', 'dn5', 'loop', 'loop2', 'tun', 'boost', 'boost2', 'cork', 'jump'];
 
 export function cellCenter(x, z, lv) { return new THREE.Vector3((x - GX / 2 + 0.5) * U, BASE + lv * H, (z - GZ / 2 + 0.5) * U); }
 export function dirV(h) { return new THREE.Vector3(DIRS[h][0], 0, DIRS[h][1]); }
@@ -48,17 +59,17 @@ function plan(type, cur, occ, first) {
     for (const a of [Math.PI / 6, Math.PI / 3, Math.PI / 2]) pts.push({ p: O.clone().addScaledVector(n, -r * Math.cos(a)).addScaledVector(f, r * Math.sin(a)) });
     cells.push([x, z, lv, lv]);
     next = { x: x + DIRS[nh][0], z: z + DIRS[nh][1], lv, h: nh };
-  } else if (type === 'loop') {
-    const rt = dirV((h + 1) % 4), R = LOOP_R;
-    const info = { c: E.clone().addScaledVector(f, U).add(new THREE.Vector3(0, R, 0)), rt };
-    pts.push({ p: E.clone().addScaledVector(f, U).addScaledVector(rt, -LOOP_LAT) });
-    for (let k = 1; k <= 8; k++) {
-      const a = k * Math.PI / 4;
-      pts.push({ p: E.clone().addScaledVector(f, U + R * Math.sin(a)).add(new THREE.Vector3(0, R * (1 - Math.cos(a)), 0)).addScaledVector(rt, LOOP_LAT * (a / Math.PI - 1)), loop: info });
+  } else if (LOOPS[type]) {
+    const { R, len, tall, n } = LOOPS[type], mid = len * U / 2, rt = dirV((h + 1) % 4);
+    const info = { c: E.clone().addScaledVector(f, mid).add(new THREE.Vector3(0, R, 0)), rt };
+    pts.push({ p: E.clone().addScaledVector(f, mid).addScaledVector(rt, -LOOP_LAT) });
+    for (let k = 1; k <= n; k++) {
+      const a = k * 2 * Math.PI / n;
+      pts.push({ p: E.clone().addScaledVector(f, mid + R * Math.sin(a)).add(new THREE.Vector3(0, R * (1 - Math.cos(a)), 0)).addScaledVector(rt, LOOP_LAT * (a / Math.PI - 1)), loop: info });
     }
-    pts.push({ p: E.clone().addScaledVector(f, 2 * U) });
-    cells.push([x, z, lv, lv + 3], [x + d[0], z + d[1], lv, lv + 3]);
-    next = { x: x + 2 * d[0], z: z + 2 * d[1], lv, h };
+    pts.push({ p: E.clone().addScaledVector(f, len * U) });
+    for (let j = 0; j < len; j++) cells.push([x + j * d[0], z + j * d[1], lv, lv + tall]);
+    next = { x: x + len * d[0], z: z + len * d[1], lv, h };
   } else if (type === 'cork' || type === 'jump') {
     const hop = type === 'jump' ? [0.5, 1.3, 0.5] : [0.9, 1.5, 0.9];   // the Twister humps up so an upside-down train clears the ground
     for (let k = 1; k <= 3; k++) pts.push({ p: E.clone().addScaledVector(f, k * U / 2).add(new THREE.Vector3(0, hop[k - 1], 0)), nosup: type === 'jump' });
@@ -73,7 +84,7 @@ function plan(type, cur, occ, first) {
   }
   if (!first) {
     if (next.lv < 0) return { ok: false, why: 'The track is already on the ground. It can’t go lower!' };
-    if (next.lv > MAXLV) return { ok: false, why: 'That would go over 90 ft, the tallest the park allows.' };
+    if (next.lv > MAXLV) return { ok: false, why: 'That would go over ' + MAXLV * 10 + ' ft, the tallest this park allows.' };
     for (const [cx, cz, lo, hi] of cells) {
       if (cx < 0 || cz < 0 || cx >= GX || cz >= GZ) return { ok: false, why: 'That goes off the edge of the park. Turn first!' };
       for (const e of occ.get(cx + ',' + cz) || []) if (!(lo >= e.hi + 2 || hi <= e.lo - 2)) return { ok: false, why: 'Something is in the way there. Go around, or go 20 ft over it!' };
@@ -83,7 +94,8 @@ function plan(type, cur, occ, first) {
 }
 
 // seq is the list of piece types after the station. Pieces that don't fit are dropped from the end.
-export function layout(seq) {
+export function layout(seq, park = 'haunt') {
+  useGrid(park);
   const cur = { ...START }, occ = new Map(), pieces = [], points = [];
   let cost = 0, closed = false, maxLv = 0;
   points.push({ p: entryPt(cur.x, cur.z, cur.h, cur.lv), pi: 0, loop: null });
@@ -98,15 +110,16 @@ export function layout(seq) {
     pieces.push({ type, x: cur.x, z: cur.z, lv: cur.lv, h: cur.h, cells: r.cells });
     cost += PIECES[type].cost;
     Object.assign(cur, r.next);
-    maxLv = Math.max(maxLv, cur.lv + (type === 'loop' ? 3 : 0));
+    maxLv = Math.max(maxLv, cur.lv + (LOOPS[type] ? LOOPS[type].tall : 0));
     if (i > 0 && cur.x === START.x && cur.z === START.z && cur.h === START.h && cur.lv === START.lv) closed = true;
   }
   const count = {};
   for (const p of pieces) count[p.type] = (count[p.type] || 0) + 1;
-  return { seq: pieces.slice(1).map(p => p.type), pieces, points, cur, closed, cost, occ, maxLv, count };
+  return { seq: pieces.slice(1).map(p => p.type), pieces, points, cur, closed, cost, occ, maxLv, count, park, gx: GX, gz: GZ };
 }
 
 export function canPlace(lay, type) {
+  useGrid(lay.park);
   if (lay.closed) return { ok: false, why: 'The track is finished! Press RIDE, or Undo to change it.' };
   const c = lay.cur;
   if (c.x < 0 || c.z < 0 || c.x >= GX || c.z >= GZ) return { ok: false, why: 'The track ends at the fence. Press Undo and turn sooner.' };
@@ -135,7 +148,7 @@ export function buildPath(lay) {
     PI[i] = tag.pi; LOOP.push(tag.loop);
     const ty = lay.pieces[tag.pi].type;
     FLAT[i] = ty === 'jump' || ty === 'cork' ? 1 : 0;
-    F[i] = tag.loop || ty === 'loop' || FLAT[i] ? lay.pieces[tag.pi].lv * 10 : (P[i].y - BASE) / H * 10;
+    F[i] = tag.loop || LOOPS[ty] || FLAT[i] ? lay.pieces[tag.pi].lv * 10 : (P[i].y - BASE) / H * 10;
   }
   if (closed) { PI[M - 1] = PI[0]; LOOP[M - 1] = LOOP[0]; F[M - 1] = F[0]; }
   // where each piece starts and ends along the track
@@ -179,9 +192,9 @@ export function buildPath(lay) {
   }
   close();
   lay.pieces.forEach((p, i) => {
-    if (p.type === 'loop') events.push({ type: 'loop', s: range[i][1] - 1, s0: range[i][0] + U });
+    if (LOOPS[p.type]) events.push({ type: 'loop', big: p.type === 'loop2', s: range[i][1] - 1, s0: range[i][0] + LOOPS[p.type].len * U / 2 });
     if (p.type === 'tun') events.push({ type: 'tun', s: (range[i][0] + range[i][1]) / 2, s0: range[i][0], pi: i });
-    if (p.type === 'boost') events.push({ type: 'boost', s: (range[i][0] + range[i][1]) / 2, s0: range[i][0] });
+    if (BOOSTS[p.type]) events.push({ type: 'boost', big: p.type === 'boost2', s: (range[i][0] + range[i][1]) / 2, s0: range[i][0] });
     if (p.type === 'cork') events.push({ type: 'cork', s: range[i][1] - 1, s0: range[i][0] });
     if (p.type === 'jump') { const len = range[i][1] - range[i][0]; events.push({ type: 'jump', s: range[i][0] + 0.75 * len, s0: range[i][0] }); jumps.push(range[i][0] + 0.28 * len); }
   });
@@ -210,7 +223,7 @@ export const GOBBLER = { head: 3.5, mph: 20 };   // Free Build's Gobbler: a 3.5 
 export function createRide(path, park = PARKS.haunt, chase = null) {
   return {
     chase: chase ? { s: -8, head: chase.head, v: chase.mph / MPH, mph: chase.mph, gap: Infinity } : null,
-    g: park.g, drag: park.drag, water: park.water || 0, roll: 0.22 * park.g / G, jumpI: 0, fell: false,
+    g: park.g, drag: park.drag, water: park.water || 0, roll: (park.roll ?? 0.22) * park.g / G, jumpI: 0, fell: false,
     path, lay: path.lay, s: S0, v: 0, t: 0, phase: 'run', left: false, done: false, outcome: null,
     topV: 0, maxFt: 0, evI: 0, got: [], air: 0, airCool: 0, back: false, backT: 0, refFt: 0, stall: null,
     onLift: false, onBoost: false, bodies: null, flyT: 0, flop: 0, launch: null, fx: [],
@@ -231,20 +244,20 @@ export function stepRide(st) {
     if (st.t > c.head && gap < c.gap) c.gap = gap;
     if (!safe) { if (gap <= 0) { c.caughtMph = Math.round(Math.abs(st.v) * MPH); st.done = true; st.outcome = 'caught'; st.v = 0; return; } }
   }
-  let sy = 0, onLift = false, onBoost = false, onSta = false, inAir = false;
+  let sy = 0, onLift = 0, onBoost = 0, onSta = false, inAir = false;
   for (let c = 0; c < NCARS; c++) {
     path.at(st.s - c * GAP, o);
     sy += o.t.y; if (path.GAP[o.i]) inAir = true;
     const ty = lay.pieces[o.pi].type;
-    if (ty === 'lift') onLift = true; else if (ty === 'boost') onBoost = true; else if (ty === 'sta') onSta = true;
+    if (LIFTS[ty]) onLift = Math.max(onLift, LIFTS[ty]); else if (BOOSTS[ty]) onBoost = Math.max(onBoost, BOOSTS[ty]); else if (ty === 'sta') onSta = true;
   }
   let a = inAir ? 0 : -st.g * sy / NCARS;
   if (st.v !== 0 && !inAir) a -= Math.sign(st.v) * (st.roll + st.drag * st.v * st.v);
   st.v += a * DT;
   if (!st.left) { if (st.v < 6) st.v = Math.min(6, Math.max(st.v, 0) + 4 * DT); if (st.s > U + GAP * NCARS) st.left = true; }
-  if (onLift && st.v < 3.5) st.v = Math.min(3.5, Math.max(st.v, 0) + 8 * DT);
-  if (onBoost && st.v > -1 && st.v < 16) st.v = Math.min(16, Math.max(st.v, 0) + 22 * DT);
-  st.onLift = onLift; st.onBoost = onBoost;
+  if (onLift && st.v < 3.5) st.v = Math.min(3.5, Math.max(st.v, 0) + onLift * DT);
+  if (onBoost && st.v > -1 && st.v < onBoost) st.v = Math.min(onBoost, Math.max(st.v, 0) + (onBoost > 16 ? 34 : 22) * DT);
+  st.onLift = onLift > 0; st.onBoost = onBoost > 0;
   path.at(st.s, o);
   const ft = o.ft;
   if (onLift || onBoost || !st.left) st.refFt = ft; else if (st.v > 0) st.refFt = Math.max(st.refFt, ft);
@@ -315,10 +328,10 @@ function stepFly(st) {
 export function screamsFor(st) {
   const parts = [];
   for (const e of st.got) {
-    if (e.type === 'drop' && e.ft >= 20) parts.push({ label: e.ft + ' ft drop', n: e.ft >= 60 ? 3 : e.ft >= 40 ? 2 : 1 });
-    if (e.type === 'loop') parts.push({ label: 'Loop', n: 2 });
+    if (e.type === 'drop' && e.ft >= 20) parts.push({ label: e.ft + ' ft drop', n: e.ft >= 100 ? 4 : e.ft >= 60 ? 3 : e.ft >= 40 ? 2 : 1 });
+    if (e.type === 'loop') parts.push(e.big ? { label: 'Mega Loop', n: 3 } : { label: 'Loop', n: 2 });
     if (e.type === 'tun') parts.push({ label: 'Boo Tunnel', n: 1 });
-    if (e.type === 'boost') parts.push({ label: 'Rocket', n: 1 });
+    if (e.type === 'boost') parts.push(e.big ? { label: 'Mega Rocket', n: 2 } : { label: 'Rocket', n: 1 });
     if (e.type === 'cork') parts.push({ label: 'Twister', n: 2 });
     if (e.type === 'jump') parts.push({ label: 'Fire Jump', n: 2 });
   }
@@ -332,13 +345,13 @@ export function resultOf(st) {
   const sc = screamsFor(st);
   return {
     outcome: st.outcome, time: Math.round(st.t), topMph: Math.round(st.topV * MPH), maxFt: Math.round(st.maxFt / 5) * 5,
-    screams: sc.total, parts: sc.parts, hills: st.got.filter(e => e.type === 'drop').length, loops: st.got.filter(e => e.type === 'loop').length, caughtMph: st.chase ? st.chase.caughtMph ?? null : null, gapFt: st.chase && isFinite(st.chase.gap) ? Math.max(0, Math.round(st.chase.gap * M2FT)) : null, corks: st.got.filter(e => e.type === 'cork').length, jumps: st.got.filter(e => e.type === 'jump').length, fell: st.fell,
+    screams: sc.total, parts: sc.parts, hills: st.got.filter(e => e.type === 'drop').length, loops: st.got.filter(e => e.type === 'loop').length, megas: st.got.filter(e => e.type === 'loop' && e.big).length, caughtMph: st.chase ? st.chase.caughtMph ?? null : null, gapFt: st.chase && isFinite(st.chase.gap) ? Math.max(0, Math.round(st.chase.gap * M2FT)) : null, corks: st.got.filter(e => e.type === 'cork').length, jumps: st.got.filter(e => e.type === 'jump').length, fell: st.fell,
     flopFt: Math.round(st.flop), stall: st.stall && { ft: Math.round(st.stall.ft), refFt: Math.round(st.stall.refFt), type: st.stall.type },
     cost: st.lay.cost,
   };
 }
 
-export function simulate(lay, park, chase) {
+export function simulate(lay, park = PARKS[lay.park] || PARKS.haunt, chase) {
   const st = createRide(buildPath(lay), park, chase);
   let n = 0;
   while (!st.done && n++ < 80000) stepRide(st);
@@ -346,7 +359,7 @@ export function simulate(lay, park, chase) {
 }
 
 // ---------- jobs ----------
-const BASIC = ['st', 'l', 'r'], ALL = ORDER;
+const BASIC = ['st', 'l', 'r'], ALL = CLASSIC, MEGA = ORDER;
 export const JOBS = [
   { id: 'round', title: 'Round and Round', who: 'biscuit', say: 'Officer Biscuit here! Build me a track that goes around and comes back to the station.', pieces: BASIC,
     req: { home: 1, maxCost: 150 }, bonus: { maxCost: 70 }, tip: 'Four turns make a circle. The gold star on the ground is where the track has to end.' },
@@ -396,10 +409,22 @@ export const JOBS = [
     req: { home: 1, minFt: 60, minHills: 2, maxCost: 500 }, bonus: { maxCost: 350 }, tip: 'Water eats speed. After a 60 ft drop, the next hill can only be 20 ft tall down here.' },
   { id: 'seawhirl', title: 'Whirlpool', who: 'pip', park: 'sea', say: 'Spin me twice and make it LOUD! Two Twisters and 9 screams.', pieces: ALL,
     req: { home: 1, minCorks: 2, minScreams: 9, maxCost: 600 }, bonus: { minScreams: 10 }, tip: 'Speed screams are hard to get in water. Twisters, Rockets and Boo Tunnels still count the same.' },
+  { id: 'sky', title: 'Above the Clouds', who: 'frost', park: 'pole', say: 'Up here the sky is huge! Take me 150 ft up, higher than any other park, then bring me home.', pieces: MEGA,
+    req: { home: 1, minFt: 150, maxCost: 800 }, bonus: { minFt: 200 }, tip: 'A Mega Lift climbs 50 ft in one square. A Mega Drop comes down 50 ft. The North Pole lets you go all the way up to 200 ft.' },
+  { id: 'hyper', title: 'Hyper Speed', who: 'bolt', park: 'pole', say: 'Ice is slippery. Slippery is FAST. Hit 60 mph and get me home!', pieces: MEGA,
+    req: { home: 1, minMph: 60, maxCost: 900 }, bonus: { minMph: 75 }, tip: 'Speed comes from height. Here a 100 ft drop makes about 55 mph, 150 ft about 66 and 200 ft about 75.' },
+  { id: 'megaloop', title: 'Mega Loop', who: 'clonk', park: 'pole', say: 'CLONK WANT BIGGER LOOP. MEGA LOOP.', pieces: MEGA,
+    req: { home: 1, minMega: 1, maxCost: 900 }, bonus: { minMega: 2 }, tip: 'The Mega Loop is 60 ft tall, twice the little one. Same rule: the drop right before it has to be taller than the loop.' },
+  { id: 'sleigh', title: 'Sleigh Ride', who: 'jack', park: 'pole', say: 'Look at all this snow! A nice long ride around it, a whole minute or more, and I have $900.', pieces: MEGA,
+    req: { home: 1, minTime: 60, maxCost: 900 }, bonus: { minTime: 65 }, tip: 'Fast rides end fast. Use the whole park: long flat runs and little 20 ft hills keep the train slow.' },
+  { id: 'snowball', title: 'Snowball!', who: 'snipper', park: 'pole', say: 'Snip snip! Leave the track open and throw us 400 ft into the snow!', pieces: MEGA,
+    req: { minFlop: 400, maxCost: 800 }, bonus: { minFlop: 800 }, tip: 'Go high, drop, then end on a Hill Up like a ski jump. For the bonus, something at the very top can make you faster than any drop.' },
+  { id: 'northstar', title: 'The North Star', who: 'bones', park: 'pole', say: 'The biggest coaster ever built. 200 ft tall, a Mega Loop, a Twister and a Fire Jump, then home.', pieces: MEGA,
+    req: { home: 1, minFt: 200, minMega: 1, minCorks: 1, minJumps: 1, maxCost: 1200 }, bonus: { maxCost: 1050 }, tip: 'Climb all the way first. Every trick after the big drop costs a little speed, so put the Mega Loop first.' },
 ];
 // The office shows one tab of jobs per park. Inside a tab each job opens when the one before it is done; the Moon and Deep Sea tabs start after a fairground job.
-export const TABS = [{ id: 'haunt', name: 'Fairground', em: '👻' }, { id: 'moon', name: 'Moon', em: '🌙' }, { id: 'sea', name: 'Deep Sea', em: '🌊' }];
-const TAB_GATE = { moon: 'leap', sea: 'gauntlet' };
+export const TABS = [{ id: 'haunt', name: 'Fairground', em: '👻' }, { id: 'moon', name: 'Moon', em: '🌙' }, { id: 'sea', name: 'Deep Sea', em: '🌊' }, { id: 'pole', name: 'North Pole', em: '❄️' }];
+const TAB_GATE = { moon: 'leap', sea: 'gauntlet', pole: 'finale' };
 export const jobTab = job => job.park || 'haunt';
 export const tabJobs = tab => JOBS.filter(j => jobTab(j) === tab);
 // the id of the job that has to be done before this one opens, or null
@@ -416,7 +441,8 @@ export function checkRules(rules, lay, res) {
   else if (rules.minMph) add('Top speed ' + rules.minMph + ' mph or more', R ? R.topMph >= rules.minMph : null, R ? R.topMph + ' mph' : '');
   if (rules.minTime) add('Lasts ' + rules.minTime + ' seconds or more', R ? R.outcome === 'home' && R.time >= rules.minTime : null, R ? R.time + ' s' : '');
   if (rules.minHills) add(rules.minHills + ' hills or more', R ? R.hills >= rules.minHills : null, R ? String(R.hills) : '');
-  if (rules.minLoops) add(rules.minLoops === 1 ? 'Goes around a loop' : rules.minLoops + ' loops', R ? R.loops >= rules.minLoops : (lay.count.loop || 0) >= rules.minLoops ? null : false, R ? String(R.loops) : '');
+  if (rules.minLoops) add(rules.minLoops === 1 ? 'Goes around a loop' : rules.minLoops + ' loops', R ? R.loops >= rules.minLoops : (lay.count.loop || 0) + (lay.count.loop2 || 0) >= rules.minLoops ? null : false, R ? String(R.loops) : '');
+  if (rules.minMega) add(rules.minMega === 1 ? 'Goes around a Mega Loop' : rules.minMega + ' Mega Loops', R ? R.megas >= rules.minMega : (lay.count.loop2 || 0) >= rules.minMega ? null : false, R ? String(R.megas) : '');
   if (rules.minCorks) add(rules.minCorks === 1 ? 'Spins through a Twister' : rules.minCorks + ' Twisters', R ? R.corks >= rules.minCorks : (lay.count.cork || 0) >= rules.minCorks ? null : false, R ? String(R.corks) : '');
   if (rules.minJumps) add(rules.minJumps === 1 ? 'Clears a Fire Jump' : 'Clears ' + rules.minJumps + ' Fire Jumps', R ? R.jumps >= rules.minJumps : (lay.count.jump || 0) >= rules.minJumps ? null : false, R ? String(R.jumps) : '');
   if (rules.minScreams) add(rules.minScreams + ' screams or more', R ? R.screams >= rules.minScreams : null, R ? String(R.screams) : '');
@@ -435,7 +461,7 @@ export const RIDERS = [
   { id: 'squeak', name: 'Squeak', stars: 33 }, { id: 'pounce', name: 'Pounce', stars: 35 }, { id: 'sprout', name: 'Sprout', stars: 38 },
   { id: 'zip', name: 'Zip', stars: 41 }, { id: 'rex', name: 'Rex', stars: 44 }, { id: 'pip', name: 'Pip', stars: 47 },
   { id: 'mitts', name: 'Mitts', stars: 50 }, { id: 'moxie', name: 'Moxie', stars: 53 }, { id: 'gizmo', name: 'Gizmo', stars: 56 },
-  { id: 'sprocket', name: 'Sprocket', stars: 60 }, { id: 'widget', name: 'Widget', stars: 64 },
+  { id: 'sprocket', name: 'Sprocket', stars: 60 }, { id: 'widget', name: 'Widget', stars: 64 }, { id: 'frost', name: 'Frost', stars: 68 },
 ];
 // What the train looks like. Looks and sound only: every train rides the same.
 export const TRAINS = [{ id: 'coaster', name: 'Coaster', em: '🎢' }, { id: 'steam', name: 'Steam Engine', em: '🚂' }, { id: 'xmas', name: 'North Star Express', em: '🎄' }];
@@ -447,15 +473,18 @@ export const PAINTS = [
 export const parseSeq = str => str.trim().split(/\s+/).flatMap(tok => { const m = tok.match(/^(\w+?)(?:x(\d+))?$/); return Array(m[2] ? +m[2] : 1).fill(m[1]); });
 
 // A coaster as a short code a friend can type: one letter per piece, a number after it for repeats, M in front for the Moon.
-const LET = { st: 'S', l: 'L', r: 'R', lift: 'C', up: 'U', dn: 'D', dn2: 'B', loop: 'O', tun: 'T', boost: 'K', cork: 'W', jump: 'J' };
+const LET = { st: 'S', l: 'L', r: 'R', lift: 'C', up: 'U', dn: 'D', dn2: 'B', loop: 'O', tun: 'T', boost: 'K', cork: 'W', jump: 'J', lift5: 'E', dn5: 'P', loop2: 'G', boost2: 'X' };
+const PARK_LET = { moon: 'M', sea: 'A', pole: 'N' };
 export function encodeTrack(seq, park) {
-  let out = park === 'moon' ? 'M-' : park === 'sea' ? 'A-' : '';
+  let out = PARK_LET[park] ? PARK_LET[park] + '-' : '';
   for (let i = 0; i < seq.length;) { let n = 1; while (seq[i + n] === seq[i]) n++; out += LET[seq[i]] + (n > 1 ? n : ''); i += n; }
   return out;
 }
 export function decodeTrack(code) {
-  const c = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''), moon = /^M/.test(c), sea = /^A/.test(c), seq = [], back = Object.fromEntries(Object.entries(LET).map(([k, v]) => [v, k]));
-  for (const m of c.slice(moon || sea ? 1 : 0).matchAll(/([A-Z])(\d*)/g)) { if (!back[m[1]]) return null; for (let i = 0; i < Math.min(+m[2] || 1, 60); i++) seq.push(back[m[1]]); }
-  const fit = layout(seq).seq;
-  return fit.length ? { seq: fit, park: moon ? 'moon' : sea ? 'sea' : 'haunt', dropped: fit.length < seq.length } : null;
+  const c = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ''), seq = [], back = Object.fromEntries(Object.entries(LET).map(([k, v]) => [v, k]));
+  const park = Object.keys(PARK_LET).find(k => c[0] === PARK_LET[k]) || 'haunt';
+  for (const m of c.slice(park === 'haunt' ? 0 : 1).matchAll(/([A-Z])(\d*)/g)) { if (!back[m[1]]) return null; for (let i = 0; i < Math.min(+m[2] || 1, 60); i++) seq.push(back[m[1]]); }
+  const was = gridPark, fit = layout(seq, park).seq;
+  useGrid(was);
+  return fit.length ? { seq: fit, park, dropped: fit.length < seq.length } : null;
 }
