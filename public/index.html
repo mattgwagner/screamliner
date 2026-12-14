@@ -100,6 +100,10 @@
   .rules li.ok { color: var(--g); } .rules li.no { color: #ffb0b8; }
   .slots { display: flex; flex-wrap: wrap; gap: .4rem; margin-top: .7rem; }
   .slots button { padding: .45rem .7rem; font-size: 1.05rem; }
+  .namerow { display: flex; align-items: center; gap: .5rem; margin-top: .6rem; font-size: 1rem; }
+  .namerow input { flex: 1; min-width: 0; font: inherit; font-size: 1.05rem; padding: .35rem .6rem; border-radius: .6rem; border: .14rem solid #5dff8f66; background: #0b0620; color: var(--ink); user-select: text; }
+  .namerow input:focus { outline: none; border-color: var(--g); }
+  #bl #takeBtn { display: none; } #bl #takeBtn.on { display: block; }
   .tip { margin-top: .7rem; font-size: .98rem; font-weight: 400; color: #ffe1a8; border-top: .1rem dashed #ffffff33; padding-top: .6rem; }
   #money { font-size: 2.3rem; color: var(--g); }
   #money.over { color: var(--bad); }
@@ -208,7 +212,7 @@
     <div class="tl panel" id="jobCard"></div>
     <div class="tr panel"><div id="money"></div><div id="bar"><div></div></div><div id="endInfo"></div></div>
     <div id="camBtns"><button id="camL" title="Spin left">⟲</button><button id="camR" title="Spin right">⟳</button><button id="camIn" title="Closer">＋</button><button id="camOut" title="Farther">－</button><button id="camUp" title="Look from above">⤒</button><button id="camDn" title="Look from the side">⤓</button></div>
-    <div id="bl"><button id="buildBack">⬅ Office</button><button id="clearBtn" class="warn">🗑 Start over</button><button id="undoBtn">↩ Undo</button></div>
+    <div id="bl"><button id="takeBtn" class="warn"></button><button id="buildBack">⬅ Office</button><button id="clearBtn" class="warn">🗑 Start over</button><button id="undoBtn">↩ Undo</button></div>
     <div id="palette" class="panel"></div>
     <div id="br"><button id="trainBtn" title="Change the train"></button><button id="rideBtn" class="go big">▶ RIDE</button></div>
     <div id="toast"></div>

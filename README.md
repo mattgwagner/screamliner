@@ -71,7 +71,9 @@ A chase is `{ head, mph }`: after `head` seconds a monster leaves the station an
 - During the ride, Space or 🙌 raises everyone's hands and H or 📯 honks. V cycles four views: seat, chase, far, and looking back over the riders.
 - The ride tune's beat follows the train's speed. The first moment of a flop plays in slow motion. Lightning strikes over the fairground.
 - **Badges**: `BADGES` in `game.js`, sixteen of them, checked against each ride's result and kept in `save.badges`.
-- **Decorations**: in Free Build, pick one and click the ground. They are saved with the coaster (`save.tracks[n].props`) and are scenery only.
+- **Decorations**: in Free Build, pick one and click the ground; click one (with or without a pick) to take it away. Up to 100 per coaster (`MAX_PROPS`), saved with it (`save.tracks[n].props`), scenery only. Seven Christmas ones (`pole: true` in `PROPS`) show in the tray only at the North Pole. 100 mixed decorations add roughly 1,100 draw calls.
+- **Names**: each Free Build coaster can have a name of up to 12 letters (`save.tracks[n].name`). It shows on the coaster's button and the result card, and stays out of share codes.
+- **Take out**: click a track piece and it lights up; ✖ Take out (or Delete) removes just that piece and lays the rest again. If the rest would then crash or hit the fence, nothing changes and a toast says why. Escape or a click on empty ground lets go.
 
 ### Jobs
 

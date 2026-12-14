@@ -137,6 +137,31 @@ async function run(w, h, tag, full) {
     { const q = await spot(20, -22); await page.mouse.click(q.x, q.y + -20); await page.waitForTimeout(150); if (await nProps() === 3) { await page.mouse.click(q.x, q.y); await page.waitForTimeout(150); } }
     say(await nProps() === 2, `${tag} clicking a robot takes it away (${await nProps()} left)`);
     await page.evaluate(() => { const sl = window.__sl; sl.save.tracks[sl.save.slot].props = []; sl.setSeq(sl.B.seq); });
+    // taking one piece out of the middle: click it, it lights up, Take out closes the gap; a piece the rest can't do without is refused
+    await page.evaluate(() => { const sl = window.__sl; sl.B.prop = null; sl.setSeq("liftx2 l l dnx4 l l st"); }); await page.waitForTimeout(2500);
+    const cost0 = await page.evaluate(() => window.__sl.B.lay.cost);
+    // aim at a spot where piece 4 is the first thing under the mouse (the lifts in front can hide part of it)
+    const pq = await page.evaluate(() => { const sl = window.__sl, R = new sl.THREE_Raycaster();
+      for (const [cx, cz, lo, hi] of sl.B.lay.pieces[4].cells) for (let lv = lo; lv <= hi + 0.6; lv += 0.3) for (const dx of [0, -2, 2]) {
+        const w = sl.C.cellCenter(cx, cz, lv); w.x += dx; const v = w.clone().project(sl.camera); R.setFromCamera({ x: v.x, y: v.y }, sl.camera);
+        const h = R.intersectObjects(sl.pickG.children)[0]; if (h && h.object.userData.pi === 4) return { x: (v.x + 1) / 2 * innerWidth, y: (1 - v.y) / 2 * innerHeight }; }
+      return null; });
+    await page.mouse.click(pq.x, pq.y); await page.waitForTimeout(200);
+    say(await page.evaluate(() => window.__sl.B.pick === 4) && /Take out the Left/.test(await page.textContent("#takeBtn")), `${tag} clicking a track piece picks it ("${(await page.textContent("#takeBtn")).trim()}")`);
+    await shot("16b5-pick-piece"); await inside("a picked track piece");
+    await page.click("#takeBtn"); await page.waitForTimeout(200);
+    say(await page.evaluate(([c]) => window.__sl.B.seq.join(" ") === "lift lift l dn dn dn dn l l st" && window.__sl.B.lay.cost === c - 15 && window.__sl.B.pick === null, [cost0]), `${tag} Take out removes just that piece and the cost goes down`);
+    await page.evaluate(() => { const sl = window.__sl; sl.setSeq("l st st st r st st st"); sl.selectPiece(1); }); await page.click("#takeBtn"); await page.waitForTimeout(150);
+    say(await page.evaluate(() => window.__sl.B.seq.length === 8) && /crash or hit the fence/.test(await page.textContent("#toast")), `${tag} a take-out that would wreck the rest is refused and nothing changes`);
+    await page.evaluate(() => window.__sl.setSeq("lift lift st dn2 dn2 up")); await page.waitForTimeout(2500);
+    // a decoration comes away with one click even when nothing is picked in the tray
+    await page.evaluate(() => { const sl = window.__sl; sl.save.tracks[sl.save.slot].props = [{ t: "pumpkin", x: 30, z: -25 }]; sl.setSeq(sl.B.seq); });
+    { const q = await spot(30, -25); for (let k = 0; k < 3 && await nProps() === 1; k++) { await page.mouse.click(q.x, q.y - 8); await page.waitForTimeout(300); } }
+    say(await nProps() === 0, `${tag} with nothing picked in the tray, clicking a decoration takes it away`);
+    await page.evaluate(() => { const sl = window.__sl; sl.save.tracks[sl.save.slot].props = Array.from({ length: 100 }, (_, i) => ({ t: "pumpkin", x: -150 + (i % 10) * 6, z: -120 + Math.floor(i / 10) * 6 })); sl.setSeq(sl.B.seq); });
+    await page.click('[data-prop="pumpkin"]'); { const q = await spot(30, -25); await page.mouse.click(q.x, q.y); await page.waitForTimeout(150); }
+    say(await nProps() === 100 && /all 100 decorations/.test(await page.textContent("#toast")), `${tag} a coaster holds 100 decorations, and the 101st says so`);
+    await page.click('[data-prop="pumpkin"]'); await page.evaluate(() => { const sl = window.__sl; sl.save.tracks[sl.save.slot].props = []; sl.setSeq(sl.B.seq); });
     await page.click('[data-prop="balloons"]'); for (const [x, y] of [[1250, 420], [1350, 520], [1150, 600], [1450, 380]]) await page.mouse.click(x, y);
     await page.click("#parkSea"); await page.waitForTimeout(500); await shot("16c5-sea-build"); await inside("free build under the sea");
     await page.click("#rideBtn"); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c6-sea-flop");
@@ -147,13 +172,23 @@ async function run(w, h, tag, full) {
     await page.click("#parkPole"); await page.waitForTimeout(500); await shot("16c7-pole-build"); await inside("free build at the North Pole");
     say(await page.evaluate(() => window.__sl.C.GX === 24 && window.__sl.B.lay.park === 'pole'), `${tag} the North Pole has the bigger plot`);
     await page.evaluate(() => window.__sl.setSeq("lift5x4 st dn5x4 up")); await page.waitForTimeout(2500); await shot("16c8-pole-tall"); await inside("a 200 ft coaster at the North Pole");
+    say(await page.locator("[data-prop]").count() === 24 && await page.locator('[data-prop="snowman"]').count() === 1, `${tag} the North Pole tray adds the Christmas decorations (${await page.locator("[data-prop]").count()})`);
+    await page.click('[data-prop="snowman"]'); { const q = await spot(30, -60); await page.mouse.click(q.x, q.y); await page.waitForTimeout(150); }
+    say(await page.evaluate(() => window.__sl.save.tracks[window.__sl.save.slot].props.some(p => p.t === "snowman")), `${tag} a snowman goes down at the North Pole`);
+    await page.click('[data-prop="snowman"]');
+    await page.fill("#slotName", "Ice Dragon"); await page.keyboard.press("Enter");
+    say(await page.evaluate(() => window.__sl.save.tracks[window.__sl.save.slot].name === "Ice Dragon" && /Ice Dragon/.test(document.querySelector(".slots [data-slot].go").textContent) && /Ice Dragon/.test(JSON.stringify(localStorage))), `${tag} a coaster gets a name, on its button and saved`);
+    say(await page.evaluate(() => window.__sl.B.seq.length === 10), `${tag} typing a name doesn't add track pieces`);
+    await shot("16c8b-pole-xmas");
     say(await page.locator("#palette.many button:not(.hide)").count() === 16 && await page.evaluate(() => [...document.querySelectorAll("#palette button:not(.hide)")].every(e => { const r = e.getBoundingClientRect(); return r.left >= 0 && r.right <= innerWidth && r.bottom <= innerHeight; })), `${tag} all 16 pieces fit on screen in Free Build`);
     await page.click("#parkHaunt"); await page.waitForTimeout(300);
     say(await page.evaluate(() => window.__sl.B.lay.park === 'pole' && window.__sl.B.seq.length === 10 && window.__sl.C.GX === 24), `${tag} a 200 ft coaster stays at the North Pole instead of losing pieces`);
     await page.click("#rideBtn"); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16c9-pole-flop");
     const poleFt = await page.evaluate(() => window.__sl.ride.result.flopFt);
     say(poleFt > 450, `${tag} a 200 ft ski jump at the North Pole throws riders far (${poleFt} ft)`);
+    say(/Ice Dragon/.test(await page.textContent("#resultBody")), `${tag} the result card shows the coaster's name`);
     await page.click("#resFix"); await page.evaluate(b => window.__sl.setSeq(b), before); await page.click("#parkSea"); await page.waitForTimeout(300);
+    say(await page.locator("[data-prop]").count() === 17, `${tag} the Christmas decorations leave the tray outside the North Pole`);
     say(await page.evaluate(b => window.__sl.B.lay.park === 'sea' && window.__sl.C.GX === 14 && window.__sl.B.seq.join(" ") === b, before), `${tag} a coaster that fits moves back from the North Pole`);
     await page.click("#parkMoon"); await page.waitForTimeout(400); await shot("16d-moon-build");
     await page.click("#rideBtn"); await page.keyboard.press(" "); await page.waitForSelector("#result.on", { timeout: 180000 }); await shot("16e-moon-flop");

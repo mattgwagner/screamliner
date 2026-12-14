@@ -973,7 +973,59 @@ const PROPS = {
     });
     g.add(sp); g.userData.sp = sp; g.userData.horses = horses; return g; },
     anim(g, t) { g.userData.sp.rotation.y = -t * 0.55; for (const h of g.userData.horses) h.position.y = 2 + Math.sin(t * 2.2 + h.userData.ph) * 0.45; } },
+  // North Pole only (pole: true): they show in the tray when the coaster is in the North Pole park.
+  candycane: { em: '🍭', pole: true, name: 'Candy cane', make() { const g = new THREE.Group(), m = candyMat(); g.add(cyl(0.35, 0.35, 5, m, 0, 2.5, 0, 10), mesh(new THREE.TorusGeometry(1, 0.35, 8, 14, Math.PI), m, 1, 5, 0)); return g; } },
+  snowman: { em: '⛄', pole: true, name: 'Snowman', make() {
+    const g = new THREE.Group(), sn = lam(0xf4f8ff, { emissive: 0x1a2030 }), coal = bas(0x15151c);
+    g.add(ball(1.3, sn, 0, 1.15, 0, 12, 9), ball(0.95, sn, 0, 2.9, 0, 12, 9), ball(0.7, sn, 0, 4.2, 0, 10, 8), cone(0.15, 0.8, lam(0xff8a1a), 0, 4.2, 0.85, 6).rotateX(Math.PI / 2), ball(0.1, coal, -0.25, 4.4, 0.6, 5, 4), ball(0.1, coal, 0.25, 4.4, 0.6, 5, 4), cyl(0.8, 0.85, 0.28, lam(0xd6352b), 0, 3.6, 0, 10), cyl(0.5, 0.5, 0.08, coal, 0, 4.82, 0, 10), cyl(0.36, 0.36, 0.7, coal, 0, 5.2, 0, 10));
+    for (const y of [2.7, 3.1]) g.add(ball(0.09, coal, 0, y, 0.93, 5, 4));
+    for (const sd of [-1, 1]) { const a = cyl(0.06, 0.06, 1.6, lam(0x5a3a22), sd * 1.5, 3.2, 0, 4); a.rotation.z = sd * 1.0; g.add(a); } return g; } },
+  xmastree: { em: '🎄', pole: true, name: 'Christmas tree', make() {
+    const g = new THREE.Group(), m = lam(0x1f7a46, { emissive: 0x06200f }), lights = [];
+    g.add(cyl(0.3, 0.4, 1.2, lam(0x5a3a22), 0, 0.6, 0, 6), cone(2.4, 2.8, m, 0, 2.4, 0, 9), cone(1.9, 2.4, m, 0, 3.9, 0, 9), cone(1.3, 2, m, 0, 5.3, 0, 9));
+    const sx = new THREE.Shape(); for (let i = 0; i < 10; i++) { const a = i * Math.PI / 5, r = i % 2 ? 0.22 : 0.55; i ? sx.lineTo(Math.sin(a) * r, Math.cos(a) * r) : sx.moveTo(0, r); }
+    const st = mesh(new THREE.ShapeGeometry(sx), bas(0xffe23e, { side: THREE.DoubleSide }), 0, 6.6, 0); g.add(st);
+    const cols = [0xff4d5e, 0xffe23e, 0x4fd6ff, 0x5dff8f, 0xff8a1a, 0xc77dff];
+    for (let i = 0; i < 18; i++) { const y = 1.4 + (i / 18) * 4.6, r = 2.3 * (1 - (y - 1.2) / 5.6) + 0.1, a = i * 2.4; const b = ball(0.14, bas(cols[i % 6]), Math.cos(a) * r, y, Math.sin(a) * r, 5, 4); lights.push(b); g.add(b); }
+    g.userData.lights = lights; return g; },
+    anim(g, t) { g.userData.lights.forEach((b, i) => { b.visible = ((t * 2.5 + i * 0.37 + g.position.x) % 2) > 0.5; }); } },
+  presents: { em: '🎁', pole: true, name: 'Presents', make() {
+    const g = new THREE.Group();
+    [[1.3, 1.1, 1.3, 0xd6352b, 0xffe23e, 0, 0], [1, 0.9, 1, 0x2f9a5a, 0xffffff, 1.3, 0.3], [0.8, 0.8, 0.8, 0x4a7bff, 0xff5d9a, 0.4, 1.2], [0.7, 0.6, 0.7, 0xffe23e, 0xd6352b, 0.3, 0.1]].forEach(([w, h, d, c, rc, x, z], i) => {
+      const y = i === 3 ? 1.1 + h / 2 : h / 2, rib = bas(rc);
+      g.add(box(w, h, d, lam(c, { emissive: 0x181818 }), x, y, z), box(w + 0.02, h + 0.02, 0.16, rib, x, y, z), box(0.16, h + 0.02, d + 0.02, rib, x, y, z), ball(0.16, rib, x, y + h / 2 + 0.08, z, 6, 4));
+    }); return g; } },
+  gingerbread: { em: '🏠', pole: true, name: 'Gingerbread house', r: 3.6, make() {
+    const g = new THREE.Group(), gb = lam(0xb5652d, { emissive: 0x2a1206 }), icing = lam(0xffffff, { emissive: 0x444444 }), cm = candyMat();
+    g.add(box(5, 3.6, 4, gb, 0, 1.8, 0));
+    for (const sd of [-1, 1]) { const r = box(5.6, 0.35, 3.1, icing, 0, 4.4, sd * 1.05); r.rotation.x = sd * 0.72; g.add(r); }
+    const tri = new THREE.Shape(); tri.moveTo(-2, 0); tri.lineTo(2, 0); tri.lineTo(0, 1.7); tri.lineTo(-2, 0);
+    for (const sx of [-1, 1]) { const f = mesh(new THREE.ShapeGeometry(tri), gb, sx * 2.5, 3.6, 0); f.rotation.y = sx * Math.PI / 2; g.add(f); }
+    g.add(box(1.1, 1.9, 0.15, lam(0x6a3414), 0, 0.95, 2.05), box(5.1, 0.25, 4.1, icing, 0, 3.6, 0));
+    for (const x of [-1.6, 1.6]) g.add(box(0.9, 0.9, 0.15, bas(0xffd56a), x, 2, 2.05), box(1.1, 0.15, 0.18, icing, x, 2.5, 2.08));
+    const gum = [0xff4d5e, 0x5dff8f, 0xffe23e, 0x4fd6ff]; for (let i = 0; i < 8; i++) g.add(ball(0.2, bas(gum[i % 4]), -2.1 + i * 0.6, 3.75, 2.05, 6, 4));
+    for (const x of [-2.6, 2.6]) g.add(cyl(0.18, 0.18, 2.4, cm, x, 1.2, 2.3, 8)); return g; } },
+  reindeer: { em: '🦌', pole: true, name: 'Reindeer', make() {
+    const g = new THREE.Group(), fur = lam(0x8a5a34, { emissive: 0x1e1008 }), dk = lam(0x3a2414), ant = lam(0xe8d9b5), legs = [];
+    g.add(box(2.2, 1, 0.9, fur, 0, 1.9, 0), box(0.5, 1.1, 0.5, fur, 1.05, 2.6, 0), box(0.9, 0.55, 0.55, fur, 1.4, 3.2, 0), ball(0.14, bas(0x15151c), 1.88, 3.2, 0, 6, 4), ball(0.32, lam(0xfff4e6), -1.1, 2.1, 0, 6, 5));
+    for (const sd of [-1, 1]) { g.add(ball(0.08, bas(0x15151c), 1.6, 3.35, sd * 0.25, 5, 4), cyl(0.06, 0.06, 0.9, ant, 1.15, 3.85, sd * 0.25, 4), cyl(0.05, 0.05, 0.5, ant, 1.35, 4.15, sd * 0.35, 4).rotateZ(-0.8)); }
+    for (const [x, z] of [[0.85, 0.3], [0.85, -0.3], [-0.85, 0.3], [-0.85, -0.3]]) { const l = new THREE.Group(); l.add(box(0.22, 1.5, 0.22, dk, 0, -0.75, 0)); l.position.set(x, 1.5, z); g.add(l); legs.push(l); }
+    g.userData.legs = legs; g.scale.setScalar(1.2); return g; },
+    anim(g, t) { const k = Math.sin(t * 3 + g.position.z) * 0.12; g.userData.legs.forEach((l, i) => { l.rotation.z = (i % 2 ? k : -k); }); g.children[2].rotation.z = Math.sin(t * 1.3 + g.position.x) * 0.15; } },
+  sleigh: { em: '🛷', pole: true, name: 'Sleigh', r: 2.6, make() {
+    const g = new THREE.Group(), red = lam(0xc0222e, { emissive: 0x30060a }), gold = lam(0xffc93a, { emissive: 0x4a3200 });
+    g.add(box(3.6, 1.1, 2, red, 0, 1.3, 0), box(1, 1.6, 2, red, -1.4, 2.1, 0), box(3.7, 0.15, 2.1, gold, 0, 1.9, 0));
+    for (const z of [-0.85, 0.85]) { g.add(box(4.2, 0.14, 0.14, gold, 0.2, 0.3, z), mesh(new THREE.TorusGeometry(0.4, 0.07, 6, 10, Math.PI), gold, 2.3, 0.7, z).rotateZ(-Math.PI / 2)); for (const x of [-1.2, 1.2]) g.add(box(0.12, 0.7, 0.12, gold, x, 0.65, z)); }
+    g.add(box(1, 0.8, 0.8, lam(0x2f9a5a), 0.6, 2.1, 0.3), box(0.7, 0.6, 0.7, lam(0x4a7bff), -0.2, 2, -0.4)); return g; } },
 };
+let _candy = null;   // red and white stripes, made once
+function candyMat() {
+  if (_candy) return _candy;
+  const c = document.createElement('canvas'); c.width = 4; c.height = 64; const g2 = c.getContext('2d');
+  for (let i = 0; i < 8; i++) { g2.fillStyle = i % 2 ? '#ffffff' : '#e8314a'; g2.fillRect(0, i * 8, 4, 8); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(1, 3);
+  return (_candy = new THREE.MeshLambertMaterial({ map: t, emissive: 0x220808 }));
+}
 // Can this decoration go here? Small ones have no rules. A building has to clear every track cell and the station.
 function propBlocked(type, x, z) {
   const r = PROPS[type].r; if (!r) return null;
@@ -983,7 +1035,7 @@ function propBlocked(type, x, z) {
   for (let cx = cell(x - r, C.GX); cx <= cell(x + r, C.GX); cx++) for (let cz = cell(z - r, C.GZ); cz <= cell(z + r, C.GZ); cz++) if (B.lay.occ.has(cx + ',' + cz)) return 'That’s on the track.';
   return null;
 }
-const MAX_PROPS = 60, propsG = new THREE.Group(); scene.add(propsG);
+const MAX_PROPS = 100, propsG = new THREE.Group(); scene.add(propsG);
 let propsKey = '';
 function drawProps() {
   const list = B && !B.job ? slots()[save.slot].props || [] : [], key = JSON.stringify(list);
@@ -992,6 +1044,41 @@ function drawProps() {
   for (const p of list) if (PROPS[p.t]) { const m = PROPS[p.t].make(); m.position.x = p.x; m.position.z = p.z; m.rotation.y = PROPS[p.t].r ? (Math.abs(p.x + p.z) / 2 % 4 | 0) * Math.PI / 2 : (p.x * 7 + p.z * 13) % 6.28; m.userData.p = p; propsG.add(m); }
 }
 const _ray = new THREE.Raycaster(), _floor = new THREE.Plane(V3(0, 1, 0), 0), _hit = V3();
+// ---------- picking one track piece to take out ----------
+// Each piece gets invisible boxes over its cells so a click can find it; the picked one glows yellow.
+const pickG = new THREE.Group(), selG = new THREE.Group(), pickMat = new THREE.MeshBasicMaterial({ visible: false }), selMat = bas(0xffe23e, { transparent: true, opacity: 0.32, depthWrite: false });
+scene.add(pickG, selG);
+function rebuildPicks(lay) {
+  clearGroup(pickG);
+  lay.pieces.forEach((pc, i) => { if (!i) return; for (const [cx, cz, lo, hi] of pc.cells) { const c = C.cellCenter(cx, cz, (lo + hi) / 2), m = box(U, (hi - lo) * C.H + 3, U, pickMat, c.x, c.y, c.z); m.userData.pi = i; pickG.add(m); } });
+}
+function selectPiece(i) {
+  clearGroup(selG); B.pick = i == null ? null : i;
+  const tb = $('#takeBtn');
+  if (B.pick == null) { tb.classList.remove('on'); return; }
+  const pc = B.lay.pieces[i];
+  for (const [cx, cz, lo, hi] of pc.cells) { const c = C.cellCenter(cx, cz, (lo + hi) / 2); selG.add(box(U - 0.4, (hi - lo) * C.H + 3, U - 0.4, selMat, c.x, c.y, c.z)); }
+  tb.textContent = '✖ Take out the ' + C.PIECES[pc.type].name; tb.classList.add('on'); AU.click();
+}
+// Takes one piece out and lays the rest again. If the rest no longer fits, nothing changes: never chop his track without telling him.
+function takeOut() {
+  if (screen !== 'build' || !B || B.pick == null) return;
+  const i = B.pick, name = C.PIECES[B.lay.pieces[i].type].name, seq = B.seq.filter((_, k) => k !== i - 1);
+  if (C.layout(seq, parkNow()).seq.length < seq.length) { AU.buzz(); toast('Taking out the ' + name + ' would make the track crash or hit the fence. Try a different piece.'); return; }
+  AU.undo(); setSeq(seq); toast('Took out the ' + name + '.');
+}
+// a click in the build view: put down or take away a decoration, or pick a track piece
+function clickBuild(e) {
+  if (screen !== 'build' || !B) return;
+  if (B.prop && !B.job) return clickProp(e);
+  _ray.setFromCamera(new THREE.Vector2(e.clientX / innerWidth * 2 - 1, 1 - e.clientY / innerHeight * 2), camera);
+  const hit = _ray.intersectObjects([...(B.job ? [] : propsG.children), ...pickG.children], true).find(h => !h.object.isSprite);
+  let on = hit && hit.object;
+  if (on && on.userData.pi != null) { selectPiece(on.userData.pi === B.pick ? null : on.userData.pi); return; }
+  while (on && on.parent !== propsG) on = on.parent;
+  if (on) { const list = slots()[save.slot].props; list.splice(list.indexOf(on.userData.p), 1); AU.undo(); persist(); drawProps(); return; }
+  if (B.pick != null) selectPiece(null);
+}
 // click the ground with a decoration picked: puts one down, or takes away the one that's there
 function clickProp(e) {
   if (screen !== 'build' || !B || B.job || !B.prop) return;
@@ -1022,12 +1109,12 @@ function slots() {
   save.slot = clamp(save.slot | 0, 0, save.tracks.length - 1);
   return save.tracks;
 }
-function pickSlot(i) { save.slot = i; AU.click(); setSeq(slots()[save.slot].seq); setPark(parkNow()); }
+function pickSlot(i) { save.slot = i; if (B.prop && PROPS[B.prop].pole && (slots()[i].park || 'haunt') !== 'pole') B.prop = null; AU.click(); setSeq(slots()[save.slot].seq); setPark(parkNow()); }
 const PARK_HI = { haunt: 'Back at the haunted fairground.', moon: 'Welcome to the Moon. Everything falls slowly here!', sea: 'Under the sea! Water pushes back hard on a fast train.', pole: 'The North Pole! Twice the room, and you can build up to 200 ft.' };
 function pickPark(name) {
   if (name === parkNow()) return;
   if (C.layout(B.seq, name).seq.length < B.seq.length) { C.useGrid(parkNow()); AU.buzz(); toast('This coaster is too big for that park. Make a new coaster there.'); return; }   // never cut pieces off
-  slots()[save.slot].park = name; AU.click(); setPark(name); setSeq(B.seq); toast(PARK_HI[name]);
+  slots()[save.slot].park = name; if (B.prop && PROPS[B.prop].pole && name !== 'pole') B.prop = null; AU.click(); setPark(name); setSeq(B.seq); toast(PARK_HI[name]);
 }
 function newSlot() {
   const t = slots();
@@ -1071,7 +1158,7 @@ function openBuild(job) {
 }
 function setSeq(seq, quiet) {
   B.lay = C.layout(seq, parkNow()); B.seq = B.lay.seq; B.path = C.buildPath(B.lay);
-  rebuildTrack(B.lay, B.path); seatRiders(); placeTrain(B.path, S0);
+  rebuildTrack(B.lay, B.path); rebuildPicks(B.lay); selectPiece(null); seatRiders(); placeTrain(B.path, S0);
   if (B.job) save.drafts[B.job.id] = B.seq; else slots()[save.slot].seq = B.seq;
   if (!quiet) persist();
   const cu = B.lay.cur, cc = C.cellCenter(cu.x, cu.z, cu.lv);
@@ -1088,15 +1175,20 @@ function refreshBuild() {
   } else {
     const t = slots();
     card.innerHTML = `<h3 style="font-size:1.5rem;color:var(--g)">Free Build</h3><div class="say">Every piece is open. Leave the track unfinished to launch your riders off the end.</div>
-      <div class="slots">${t.map((x, i) => `<button data-slot="${i}" class="${i === save.slot ? 'go' : ''}" title="${x.seq.length} pieces">🎢 ${i + 1}</button>`).join('')}${t.length < MAX_SLOTS ? '<button id="slotNew">＋ New</button>' : ''}</div>
-      <div class="sub" style="font-size:.95rem;margin-top:.4rem">Coaster ${save.slot + 1} of ${t.length}. Every coaster saves by itself.</div>
+      <div class="slots">${t.map((x, i) => `<button data-slot="${i}" class="${i === save.slot ? 'go' : ''}" title="${x.seq.length} pieces">🎢 ${x.name ? esc(x.name) : i + 1}</button>`).join('')}${t.length < MAX_SLOTS ? '<button id="slotNew">＋ New</button>' : ''}</div>
+      <div class="namerow"><label for="slotName">✏️ Name</label><input id="slotName" maxlength="12" autocomplete="off" placeholder="Coaster ${save.slot + 1}" value="${esc(t[save.slot].name || '')}"></div>
+      <div class="sub" style="font-size:.95rem;margin-top:.2rem">Coaster ${save.slot + 1} of ${t.length}. Every coaster saves by itself.</div>
       <div class="slots"><button id="parkHaunt" class="${parkNow() === 'haunt' ? 'go' : ''}">👻 Fair</button><button id="parkMoon" class="${parkNow() === 'moon' ? 'go' : ''}">🌙 Moon</button><button id="parkSea" class="${parkNow() === 'sea' ? 'go' : ''}">🌊 Sea</button><button id="parkPole" class="${parkNow() === 'pole' ? 'go' : ''}">❄️ Pole</button><button id="gobBtn" class="${t[save.slot].gob ? 'go' : ''}">👾 Gobbler</button></div>
-      <div class="slots props">${Object.entries(PROPS).map(([k, p]) => `<button data-prop="${k}" class="${B.prop === k ? 'go' : ''}">${p.em}</button>`).join('')}</div>
-      <div class="sub" style="font-size:.95rem;margin-top:.3rem">${B.prop ? 'Click the ground to put one down. Click it again to take it away.' : 'Pick a decoration, then click the ground.'}</div>
+      <div class="slots props">${Object.entries(PROPS).filter(([, p]) => !p.pole || parkNow() === 'pole').map(([k, p]) => `<button data-prop="${k}" class="${B.prop === k ? 'go' : ''}"${p.name ? ` title="${p.name}"` : ''}>${p.em}</button>`).join('')}</div>
+      <div class="sub" style="font-size:.95rem;margin-top:.3rem">${B.prop ? 'Click the ground to put one down. Click it again to take it away.' : 'Pick a decoration, then click the ground. Click a decoration to take it away.'}</div>
       <div class="slots"><button id="codeBtn" style="font-size:.95rem">🔗 Share code</button><button id="slotDel" class="warn" style="font-size:.95rem">✖ Delete this coaster</button></div>
       <div class="tip">💀 Boss Bones: Speed comes from height. A hill with no chain has to be lower than the drop before it.</div>`;
     for (const b of card.querySelectorAll('[data-slot]')) b.onclick = () => pickSlot(+b.dataset.slot);
     if ($('#slotNew')) $('#slotNew').onclick = newSlot;
+    const nm = $('#slotName');   // the name saves as he types; it lives on his machine only, never in share codes
+    nm.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter' || e.key === 'Escape') nm.blur(); });
+    nm.oninput = () => { const v = nm.value.replace(/\s+/g, ' ').slice(0, 12), x = slots()[save.slot]; if (v.trim()) x.name = v; else delete x.name; const sb = card.querySelector(`[data-slot="${save.slot}"]`); if (sb) sb.textContent = '🎢 ' + (v.trim() || save.slot + 1); persist(); };
+    nm.onchange = () => { const x = slots()[save.slot]; if (x.name) x.name = x.name.trim(); persist(); };
     $('#slotDel').onclick = delSlot; $('#parkHaunt').onclick = () => pickPark('haunt'); $('#parkMoon').onclick = () => pickPark('moon'); $('#parkSea').onclick = () => pickPark('sea'); $('#parkPole').onclick = () => pickPark('pole');
     for (const b of card.querySelectorAll('[data-prop]')) b.onclick = () => { B.prop = B.prop === b.dataset.prop ? null : b.dataset.prop; AU.click(); refreshBuild(); }; $('#codeBtn').onclick = showCode;
     $('#gobBtn').onclick = () => { const x = slots()[save.slot]; x.gob = !x.gob; AU.click(); if (x.gob) AU.growl(); persist(); refreshBuild(); toast(x.gob ? 'The Gobbler will chase this coaster at 20 mph!' : 'The Gobbler went back to sleep.'); };
@@ -1334,7 +1426,8 @@ function showResult() {
   const after = totalStars(), newR = C.RIDERS.filter(x => after >= x.stars && !wasR.includes(x.id)), newP = C.PAINTS.filter(x => after >= x.stars && !wasP.includes(x.id));
   const tj = job ? C.tabJobs(C.jobTab(job)) : [], next = job ? tj[tj.indexOf(job) + 1] || null : null;
   const guessNote = job && r.guess !== null ? (r.guess === pass ? (pass ? '' : '<br>You said “not yet”, and you were right. Good eye.') : (pass ? '<br>You said “not yet”, but it worked! Guess 👍 next time for the third star.' : '<br>You guessed yes. Now you know what to fix.')) : '';
-  body.innerHTML = `<h2 class="${cls}">${esc(title)}</h2>` +
+  const cname = !job && B && slots()[save.slot].name;
+  body.innerHTML = (cname ? `<div class="sub" style="text-align:center;font-size:1.1rem">🎢 ${esc(cname)}</div>` : '') + `<h2 class="${cls}">${esc(title)}</h2>` +
     (job ? `<div class="bigstars">${[0, 1, 2].map(i => i < stars ? '<b>★</b>' : '★').join('')}</div><div class="starnotes">★ job done · ★ ${esc(C.checkRules(job.bonus, r.lay, null)[0].label.toLowerCase())} · ★ you called it</div>` : '') +
     `<div class="cols"><table>
       <tr><td>Top speed</td><td>${res.topMph} mph</td></tr><tr><td>Highest point</td><td>${res.maxFt} ft</td></tr>
@@ -1383,7 +1476,7 @@ function updateDemo(dt, t) {
 let drag = null;
 canvas.addEventListener('pointerdown', e => { if (screen === 'build') { drag = { x: e.clientX, y: e.clientY, moved: 0 }; canvas.setPointerCapture(e.pointerId); } });
 canvas.addEventListener('pointermove', e => { if (drag && screen === 'build') { drag.moved += Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y); orb.yaw -= (e.clientX - drag.x) * 0.006; orb.pitch = clamp(orb.pitch + (e.clientY - drag.y) * 0.005, 0.12, 1.45); drag.x = e.clientX; drag.y = e.clientY; } });
-canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 6 && e.button === 0) clickProp(e); drag = null; });
+canvas.addEventListener('pointerup', e => { if (drag && drag.moved < 6 && e.button === 0) clickBuild(e); drag = null; });
 const zoomMax = () => C.GX > 14 ? 280 : 170;
 canvas.addEventListener('wheel', e => { if (screen === 'build') { orb.dist = clamp(orb.dist * Math.exp(e.deltaY * 0.001), 22, zoomMax()); e.preventDefault(); } }, { passive: false });
 canvas.addEventListener('contextmenu', e => e.preventDefault());
@@ -1396,6 +1489,7 @@ $('#playBtn').onclick = () => { AU.click(); me ? showMenu() : showWho(); };
 $('#whoBtn').onclick = () => { AU.click(); showWho(); };
 $('#whoBack').onclick = () => { AU.click(); show('title'); };
 $('#whoAddBtn').onclick = addPlayer;
+$('#takeBtn').onclick = takeOut;
 $('#whoName').addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Enter') addPlayer(); });
 const setMusicBtn = () => { $('#musicBtn').textContent = musicOn ? '🎵 Music: on' : '🎵 Music: off'; };
 $('#musicBtn').onclick = () => { musicOn = !musicOn; store.set('music', musicOn); AU.init(); AU.music(musicOn); setMusicBtn(); };
@@ -1423,6 +1517,8 @@ addEventListener('keydown', e => {
     const t = C.ORDER.find(t => C.PIECES[t].key === k);
     if (t) { addPiece(t); e.preventDefault(); }
     else if (k === 'Backspace' || k === 'z') { undo(); e.preventDefault(); }
+    else if (k === 'Delete' && B && B.pick != null) { takeOut(); e.preventDefault(); }
+    else if (k === 'Escape' && B && B.pick != null) { selectPiece(null); e.preventDefault(); }
     else if (k === 'Enter') { pressRide(); e.preventDefault(); }
   } else if (screen === 'ride' && !$('#result').classList.contains('on')) {
     if (e.repeat) { if (e.key === ' ') e.preventDefault(); return; }
@@ -1443,6 +1539,7 @@ function frame(now) {
   requestAnimationFrame(frame);
 }
 function tick(dt, t) {
+  selG.visible = screen === 'build';
   if (ride) updateRide(dt, t);
   else if (screen === 'build' && B) {
     orb.target.lerp(orb.want, 1 - Math.exp(-dt * 4));
@@ -1458,8 +1555,9 @@ requestAnimationFrame(frame);
 if (DEBUG) {
   let fake = 0;
   window.__sl = {
-    C, get screen() { return screen; }, get B() { return B; }, get train() { return train; }, propBlocked, PROPS, puffs, propsG, get menuTab() { return menuTab; }, get ride() { return ride; }, get save() { return save; }, get me() { return me; },
+    C, get screen() { return screen; }, get B() { return B; }, get train() { return train; }, propBlocked, PROPS, takeOut, selectPiece, pickG, puffs, propsG, get menuTab() { return menuTab; }, get ride() { return ride; }, get save() { return save; }, get me() { return me; },
     setSeq: s => setSeq(typeof s === 'string' ? C.parseSeq(s) : s), camera, orb,
+    renderer, THREE_Raycaster: THREE.Raycaster,
     pump(ms) { for (let i = 0; i < ms / 16; i++) { fake += 0.016; tick(0.016, fake); } },
     errors: [],
   };
